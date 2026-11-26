@@ -1,25 +1,30 @@
-import { useState } from 'react'
-import './App.css'
-import Card from './components/Card'
-import PhotoUpload from './components/PhotoUpload'
-import type { User } from './types/user'
+import React, { useState } from "react";
+import "./App.css";
+import ImagePreview from "./components/ImagePreview";
+import PhotoUpload from "./components/PhotoUpload";
+import TakePhoto from "./components/TakePhoto";
 
-const user: User = {
-  id: 1,
-  name: 'sanja',
-  email: 'sanjaa@gmail.com'
-
-}
 function App() {
-  const [count, setCount] = useState(0)
+  const [image, setImage] = useState<File | null>(null);
+
+  const handleImage = (file: File) => {
+    setImage(file);
+  };
 
   return (
-    <>
-     <main className="flex min-h-screen items-center justify-center bg-gray-100">
-      <PhotoUpload/>
+    <main className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
+      <div className="mx-auto flex h-[500px] w-full max-w-2xl flex-col gap-4 rounded-lg border-2 border-dashed border-gray-300 bg-white p-4">
+        <div className="min-h-0 flex-1">
+          <ImagePreview file={image} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <PhotoUpload onImageSelect={handleImage} />
+          <TakePhoto />
+        </div>
+      </div>
     </main>
-    </>
-  )
+  );
 }
 
-export default App
+export default App;

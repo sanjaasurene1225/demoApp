@@ -1,13 +1,35 @@
+interface PhotoUploadProps {
+  onImageSelect: (file: File) => void;
+}
 
+export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
 
+    if (file) {
+      onImageSelect(file);
+    }
+  };
 
-export default function PhotoUpload () {
-    return (
-        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-md">
-           <h1>Photo Upload</h1>
-           <div className="w-64 h-64 border-2 border-dashed border-gray-400 bg-gray-100 rounded-lg flex items-center justify-center">
-            <span className="text-gray-500">Photo preview</span>
-            </div>
-        </div>
-    )
+  return (
+    <div className="w-full">
+      <label
+        htmlFor="file"
+        className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50"
+      >
+        <span className="text-3xl">📷</span>
+        <span className="text-sm font-medium text-gray-700">Upload photo</span>
+        <span className="text-xs text-gray-500">Click to select an image</span>
+      </label>
+
+      <input
+        type="file"
+        id="file"
+        name="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={handleChange}
+      />
+    </div>
+  );
 }
