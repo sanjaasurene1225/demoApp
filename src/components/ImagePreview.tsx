@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { resizeImage } from "@/utils/resizeImage";
-import { createThumbnail } from "@/utils/createThumbnail";
+import { resizeImage } from "@/services/resizeImage";
+import { createThumbnail } from "@/services/createThumbnail";
 
 interface Props {
   file: File | null;
