@@ -19,6 +19,8 @@ Built with **React 19, TypeScript, and Vite**.
 - Vite
 - Tailwind CSS 4
 - Dexie.js
+- i18next
+- react-i18next
 - Lucide React
 - Oxlint
 - Oxfmt

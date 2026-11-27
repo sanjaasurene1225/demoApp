@@ -42,7 +42,6 @@ export default function Header({ isOnline }: HeaderProps) {
           px-4 sm:px-6 lg:px-8
         "
       >
-        {/* Application Name */}
         <h1
           className="
           truncate text-lg font-semibold
@@ -53,9 +52,7 @@ export default function Header({ isOnline }: HeaderProps) {
           {t("app.title")}
         </h1>
 
-        {/* Header Controls */}
         <div className="flex items-center gap-3">
-          {/* Connection Status */}
           <div
             className={controlClass}
             title={isOnline ? t("app.online") : t("app.offline")}
@@ -65,10 +62,8 @@ export default function Header({ isOnline }: HeaderProps) {
             <Wifi size={20} className={isOnline ? "text-green-500" : "text-red-500"} />
           </div>
 
-          {/* Theme Toggle */}
           <ThemeToggle />
 
-          {/* Language Switcher */}
           <LanguageSwitcher />
         </div>
       </div>
