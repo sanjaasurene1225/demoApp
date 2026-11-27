@@ -102,4 +102,4 @@ npm run build
 
 ## 🌐 Deployment server for testing
 
-[**Open Photo Capture & Upload →**](https://demoapp.sanjaasuren-e1225.workers.dev/)
+[**https://demoapp.sanjaasuren-e1225.workers.dev**](<>)
