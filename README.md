@@ -1,84 +1,105 @@
-DemoApp
+# Photo Capture & Upload
 
-A modern web application built with React 19, TypeScript, and Vite.
+A web application that allows users to upload an image from their device or capture a photo using their camera.
 
-🛠️ Tech Stack
-React 19 – Building interactive user interfaces.
-TypeScript – Static typing and improved code maintainability.
-Vite – Fast development server and production build tool.
-Tailwind CSS 4 – Utility-first CSS framework.
-Dexie.js – IndexedDB wrapper for client-side database management.
-Lucide React – Icon library.
-Oxlint – JavaScript and TypeScript linting.
-Oxfmt – Code formatting.
-🚀 Getting Started
-Prerequisites
-Node.js
-npm
-Installation
-Clone the repository:
-bash
-git clone YOUR_REPOSITORY_URL
+Built with **React 19, TypeScript, and Vite**.
 
-Navigate to the project directory:
-bash
-cd demoapp
+## ✨ Features
 
-Install dependencies:
-bash
-npm install
+- Upload photos from your device.
+- Capture photos using your camera.
+- Preview selected images.
+- Store images locally using IndexedDB.
 
-Start the development server:
-bash
-npm run dev
+## 🛠️ Tech Stack
 
-📜 Available Scripts
-Command Description
-npm run dev Start the development server
-npm run build Type-check and build for production
-npm run preview Preview the production build
-npm run lint Run Oxlint
-npm run format Format files using Oxfmt
-npm run format:check Check code formatting without modifying files
-📁 Project Structure
-text
+- React 19
+- TypeScript
+- Vite
+- Tailwind CSS 4
+- Dexie.js
+- Lucide React
+- Oxlint
+- Oxfmt
+
+## 📁 Project Structure
+
+```text
 src/
-├── assets/ # Static assets
-├── components/ # Reusable UI components
-├── features/ # Feature-specific functionality
-├── hooks/ # Custom React hooks
-├── services/ # Application services
-├── types/ # Shared TypeScript types
-├── utils/ # Utility functions
-├── App.tsx # Main application component
-├── App.css # Application styles
-├── index.css # Global styles
-└── main.tsx # Application entry point
+├── assets/         # Static assets
+├── components/     # Reusable UI components
+├── db/             # DB
+├── services/       # Some ervices
+├── types/          # Types would be here
+├── App.tsx         # Main application component
+├── index.css       # Global styles
+└── main.tsx        # Application entry point
+```
 
-🏗️ Production Build
+## 🚀 Getting Started
 
-Create an optimized production build:
+### Prerequisites
 
-bash
+- Node.js
+- npm
+
+### Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone YOUR_REPOSITORY_URL
+   ```
+
+2. Navigate to the project directory:
+
+   ```bash
+   cd demoapp
+   ```
+
+3. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+## 📜 Available Scripts
+
+| Command                | Description                         |
+| ---------------------- | ----------------------------------- |
+| `npm run dev`          | Start development server            |
+| `npm run build`        | Type-check and build for production |
+| `npm run preview`      | Preview production build            |
+| `npm run lint`         | Run Oxlint                          |
+| `npm run format`       | Format code using Oxfmt             |
+| `npm run format:check` | Check code formatting               |
+
+## 🏗️ Production Build
+
+Build the application for production:
+
+```bash
 npm run build
+```
 
-The generated files will be available in the dist/ directory.
+The generated files will be available in the `dist/` directory.
 
-🧹 Code Quality
+## 🧹 Code Quality
 
-This project uses:
+Run these commands before committing changes:
 
-Oxlint for code linting.
-Oxfmt for consistent code formatting.
-TypeScript for static type checking during production builds.
-
-Run the following commands before committing changes:
-
-bash
+```bash
 npm run lint
 npm run format:check
 npm run build
+```
 
-📄 License
+## 🌐 Deployment server for testing
 
-This project is private and not currently intended for public distribution.
+[**Open Photo Capture & Upload →**](https://demoapp.sanjaasuren-e1225.workers.dev/)
