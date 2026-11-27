@@ -1,0 +1,28 @@
+{
+  "app": {
+    "title": "Applicazione Demo",
+    "online": "Online",
+    "offline": "Offline"
+  },
+  "image": {
+    "preview": "Anteprima immagine",
+    "noImage": "Nessuna immagine selezionata",
+    "choosePhoto": "Scegli una foto",
+    "selectDevice": "Seleziona un'immagine dal tuo dispositivo",
+    "takePhoto": "Scatta una foto",
+    "useCamera": "Usa la fotocamera per scattare una foto",
+    "errors": {
+      "fileTooLarge": "La dimensione del file supera il limite di 5 MB.",
+      "invalidFormat": "Sono consentiti solo file JPG e PNG.",
+      "selectFailed": "Si è verificato un errore durante la selezione dell'immagine."
+    }
+  },
+  "messages": {
+    "duplicate": "Questa immagine è già stata salvata!",
+    "offlineSaved": "Immagine salvata localmente. In attesa di connessione.",
+    "uploading": "Immagine salvata localmente. Caricamento in corso...",
+    "uploadAttempted": "Immagine salvata localmente. Tentativo di sincronizzazione completato.",
+    "uploadFailed": "Immagine salvata localmente, ma il caricamento non è riuscito. Verrà riprovato.",
+    "syncing": "Sincronizzazione delle immagini in sospeso..."
+  }
+}

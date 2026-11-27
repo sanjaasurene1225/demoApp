@@ -1,0 +1,28 @@
+{
+  "app": {
+    "title": "Demo-Anwendung",
+    "online": "Online",
+    "offline": "Offline"
+  },
+  "image": {
+    "preview": "Bildvorschau",
+    "noImage": "Kein Bild ausgewählt",
+    "choosePhoto": "Foto auswählen",
+    "selectDevice": "Ein Bild von Ihrem Gerät auswählen",
+    "takePhoto": "Foto aufnehmen",
+    "useCamera": "Verwenden Sie Ihre Kamera, um ein Foto aufzunehmen",
+    "errors": {
+      "fileTooLarge": "Die Dateigröße überschreitet das Limit von 5 MB.",
+      "invalidFormat": "Nur JPG- und PNG-Dateien sind erlaubt.",
+      "selectFailed": "Beim Auswählen des Bildes ist ein Fehler aufgetreten."
+    }
+  },
+  "messages": {
+    "duplicate": "Dieses Bild wurde bereits gespeichert!",
+    "offlineSaved": "Bild lokal gespeichert. Warten auf Internetverbindung.",
+    "uploading": "Bild lokal gespeichert. Wird hochgeladen...",
+    "uploadAttempted": "Bild lokal gespeichert. Synchronisierungsversuch abgeschlossen.",
+    "uploadFailed": "Bild lokal gespeichert, aber der Upload ist fehlgeschlagen. Er wird erneut versucht.",
+    "syncing": "Ausstehende Bilder werden synchronisiert..."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "app": {
+    "title": "Demo Application",
+    "online": "Online",
+    "offline": "Offline"
+  },
+  "image": {
+    "preview": "Image Preview",
+    "noImage": "No image selected",
+    "choosePhoto": "Choose a photo",
+    "selectDevice": "Select an image from your device",
+    "takePhoto": "Take a photo",
+    "useCamera": "Use your camera to take a photo",
+    "errors": {
+      "fileTooLarge": "File size exceeds the 5MB limit.",
+      "invalidFormat": "Only JPG and PNG files are allowed.",
+      "selectFailed": "An error occurred while selecting the image."
+    }
+  },
+  "messages": {
+    "duplicate": "This image has already been saved!",
+    "offlineSaved": "Image saved locally. Waiting for internet connection.",
+    "uploading": "Image saved locally. Uploading...",
+    "uploadAttempted": "Image saved locally. Upload synchronization attempted.",
+    "uploadFailed": "Image saved locally, but upload failed. It will be retried.",
+    "syncing": "Synchronizing pending images..."
+  }
+}

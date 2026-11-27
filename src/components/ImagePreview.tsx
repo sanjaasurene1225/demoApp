@@ -226,75 +226,204 @@ export default function ImagePreview({ file, onSave }: Props) {
   };
 
   return (
-    <div className="flex w-full min-w-0 flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-4">
+    <div
+      className="
+      flex w-full min-w-0 flex-col
+      items-center justify-center
+      rounded-lg border-2 border-dashed
+      border-gray-300 bg-white p-4
+      transition-colors duration-200
+      dark:border-gray-700 dark:bg-gray-900
+    "
+    >
       {file ? (
-        <div className="flex w-full max-w-md min-w-0 flex-col items-center gap-3">
+        <div
+          className="
+          flex w-full max-w-md min-w-0
+          flex-col items-center gap-3
+        "
+        >
           {/* Thumbnail / Immediate Preview */}
           {(thumbnailUrl || originalPreviewUrl) && (
             <button
               type="button"
               onClick={() => setShowLargeImage(true)}
-              className="cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="
+                cursor-pointer rounded-lg
+                focus:outline-none
+                focus:ring-2 focus:ring-blue-500
+                focus:ring-offset-2
+                dark:focus:ring-offset-gray-900
+              "
               title="Click to view larger image"
             >
               <img
                 src={thumbnailUrl || originalPreviewUrl || ""}
                 alt="Photo preview"
-                className="block max-h-[200px] max-w-full rounded-lg object-contain"
+                className="
+                  block max-h-[200px]
+                  max-w-full rounded-lg
+                  object-contain
+                "
               />
             </button>
           )}
 
           {/* Processing */}
-          {loading && <p className="text-sm text-blue-600">Processing image...</p>}
+          {loading && (
+            <p
+              className="
+              text-sm text-blue-600
+              dark:text-blue-400
+            "
+            >
+              Processing image...
+            </p>
+          )}
 
           {/* Image Information */}
-          <div className="w-full min-w-0 space-y-1">
-            <p className="break-words text-sm font-medium text-gray-700">{file.name}</p>
+          <div
+            className="
+            w-full min-w-0 space-y-1
+          "
+          >
+            <p
+              className="
+              break-words text-sm font-medium
+              text-gray-700 dark:text-gray-200
+            "
+            >
+              {file.name}
+            </p>
 
-            <p className="text-xs text-gray-500">
+            <p
+              className="
+              text-xs text-gray-500
+              dark:text-gray-400
+            "
+            >
               Original size: {(file.size / 1024).toFixed(2)} KB
             </p>
 
-            <p className="text-xs text-gray-500">
+            <p
+              className="
+              text-xs text-gray-500
+              dark:text-gray-400
+            "
+            >
               Original dimensions: {originalWidth ?? "..."} × {originalHeight ?? "..."} px
             </p>
 
             {/* Optimized Image Information */}
             {optimizedFile && (
               <>
-                <div className="my-2 border-t border-gray-200" />
+                <div
+                  className="
+                  my-2 border-t
+                  border-gray-200
+                  dark:border-gray-700
+                "
+                />
 
-                <p className="text-xs font-medium text-green-700">Optimized image</p>
+                <p
+                  className="
+                  text-xs font-medium
+                  text-green-700
+                  dark:text-green-400
+                "
+                >
+                  Optimized image
+                </p>
 
-                <p className="text-xs text-gray-500">
+                <p
+                  className="
+                  text-xs text-gray-500
+                  dark:text-gray-400
+                "
+                >
                   Dimensions: {optimizedWidth} × {optimizedHeight} px
                 </p>
 
-                <p className="text-xs text-gray-500">
+                <p
+                  className="
+                  text-xs text-gray-500
+                  dark:text-gray-400
+                "
+                >
                   Size: {(optimizedFile.size / 1024).toFixed(2)} KB
                 </p>
 
-                <p className="text-xs text-gray-500">Format: {optimizedFile.type} | Quality: 75</p>
+                <p
+                  className="
+                  text-xs text-gray-500
+                  dark:text-gray-400
+                "
+                >
+                  Format: {optimizedFile.type} | Quality: 75
+                </p>
 
-                <div className="my-2 border-t border-gray-200" />
+                <div
+                  className="
+                  my-2 border-t
+                  border-gray-200
+                  dark:border-gray-700
+                "
+                />
 
                 {/* Thumbnail Information */}
-                <p className="text-xs font-medium text-green-700">Thumbnail</p>
+                <p
+                  className="
+                  text-xs font-medium
+                  text-green-700
+                  dark:text-green-400
+                "
+                >
+                  Thumbnail
+                </p>
 
-                <p className="text-xs text-gray-500">Maximum dimension: 400 px</p>
+                <p
+                  className="
+                  text-xs text-gray-500
+                  dark:text-gray-400
+                "
+                >
+                  Maximum dimension: 400 px
+                </p>
 
-                <p className="text-xs text-gray-500">
+                <p
+                  className="
+                  text-xs text-gray-500
+                  dark:text-gray-400
+                "
+                >
                   Size: {thumbnailSize !== null ? `${(thumbnailSize / 1024).toFixed(2)} KB` : "..."}
                 </p>
               </>
             )}
 
             {/* Error Message */}
-            {error && <p className="text-xs text-red-500">{error}</p>}
+            {error && (
+              <p
+                className="
+                text-xs text-red-600
+                dark:text-red-400
+              "
+              >
+                {error}
+              </p>
+            )}
 
             {/* Success Message */}
-            {success && <p className="text-xs text-green-600">{success}</p>}
+            {success && (
+              <p
+                className="
+                text-xs text-green-600
+                dark:text-green-400
+              "
+              >
+                {success}
+              </p>
+            )}
           </div>
 
           {/* Save to IndexedDB */}
@@ -303,7 +432,17 @@ export default function ImagePreview({ file, onSave }: Props) {
               type="button"
               onClick={handleSave}
               disabled={saving || loading}
-              className="mt-3 rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="
+                mt-3 rounded-lg
+                bg-blue-600 px-5 py-2
+                text-sm font-medium text-white
+                transition-colors
+                hover:bg-blue-700
+                dark:bg-blue-500
+                dark:hover:bg-blue-600
+                disabled:cursor-not-allowed
+                disabled:opacity-50
+              "
             >
               {saving ? "Saving..." : "Save to IndexedDB"}
             </button>
@@ -311,22 +450,48 @@ export default function ImagePreview({ file, onSave }: Props) {
         </div>
       ) : (
         <div className="py-12 text-center">
-          <p className="text-gray-500">Image Preview</p>
+          <p
+            className="
+            text-gray-500 dark:text-gray-400
+          "
+          >
+            Image Preview
+          </p>
 
-          <p className="text-sm text-gray-400">No image selected</p>
+          <p
+            className="
+            text-sm text-gray-400
+            dark:text-gray-500
+          "
+          >
+            No image selected
+          </p>
         </div>
       )}
 
       {/* Larger Image Modal */}
       {showLargeImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="
+            fixed inset-0 z-50
+            flex items-center justify-center
+            bg-black/80 p-4
+            backdrop-blur-sm
+          "
           onClick={() => setShowLargeImage(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
         >
           <button
             type="button"
             onClick={() => setShowLargeImage(false)}
-            className="absolute right-5 top-5 text-3xl text-white"
+            className="
+              absolute right-5 top-5
+              text-3xl text-white
+              transition-colors
+              hover:text-gray-300
+            "
             aria-label="Close image"
           >
             &times;
@@ -335,7 +500,12 @@ export default function ImagePreview({ file, onSave }: Props) {
           <img
             src={optimizedUrl || originalPreviewUrl || ""}
             alt="Larger photo"
-            className="max-h-[90vh] max-w-[90vw] object-contain"
+            className="
+              max-h-[90vh]
+              max-w-[90vw]
+              rounded-lg
+              object-contain
+            "
             onClick={(event) => event.stopPropagation()}
           />
         </div>

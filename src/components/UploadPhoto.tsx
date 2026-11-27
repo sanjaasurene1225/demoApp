@@ -1,23 +1,31 @@
 import { Upload } from "lucide-react";
+import React from "react";
+import { useTranslation } from "react-i18next";
 
 interface PhotoUploadProps {
   onImageSelect: (file: File) => void;
 }
 
 export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
+  const { t } = useTranslation();
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     if (file) {
       const maxSize = 5 * 1024 * 1024; // 5MB
+
       if (file.size > maxSize) {
-        alert("File size exceeds the 5MB limit.");
+        alert(t("image.errors.fileTooLarge"));
+        event.target.value = "";
         return;
       }
 
       const allowedTypes = ["image/jpeg", "image/png"];
+
       if (!allowedTypes.includes(file.type)) {
-        alert("Only JPG and PNG files are allowed.");
+        alert(t("image.errors.invalidFormat"));
+        event.target.value = "";
         return;
       }
 
@@ -25,33 +33,82 @@ export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
         onImageSelect(file);
       } catch (error) {
         console.error("Error selecting image:", error);
-        alert("An error occurred while selecting the image.");
+        alert(t("image.errors.selectFailed"));
       }
     }
+
+    // Allow selecting the same image again
+    event.target.value = "";
   };
 
   return (
     <div className="w-full">
       <label
         htmlFor="file"
-        className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50"
+        className="
+          flex h-full w-full cursor-pointer
+          flex-col items-center justify-center
+          gap-2 rounded-lg
+          border-2 border-dashed
+          border-gray-300 bg-white p-4
+          transition-all duration-200
+
+          hover:border-blue-400
+          hover:bg-blue-50
+
+          dark:border-gray-700
+          dark:bg-gray-800
+          dark:hover:border-blue-500
+          dark:hover:bg-gray-700
+
+          focus-within:ring-2
+          focus-within:ring-blue-500
+          focus-within:ring-offset-2
+          dark:focus-within:ring-offset-gray-900
+        "
       >
-        <span className="text-3xl">
-          <Upload />
+        {/* Upload Icon */}
+        <span
+          className="
+          flex items-center justify-center
+          text-gray-700
+          dark:text-gray-200
+        "
+        >
+          <Upload size={28} strokeWidth={1.8} />
         </span>
 
-        <span className="text-sm font-medium text-gray-700">Upload photo</span>
-        <span className="text-xs text-gray-500">Click to select an image</span>
+        {/* Title */}
+        <span
+          className="
+          text-sm font-medium
+          text-gray-800
+          dark:text-gray-100
+        "
+        >
+          {t("image.choosePhoto")}
+        </span>
+
+        {/* Description */}
+        <span
+          className="
+          text-xs text-center
+          text-gray-500
+          dark:text-gray-400
+        "
+        >
+          {t("image.selectDevice")}
+        </span>
       </label>
 
       <input
         type="file"
         id="file"
         name="file"
-        accept="image/*"
+        accept="image/jpeg,image/png"
         className="sr-only"
         onChange={handleChange}
-        aria-label="Upload an image file"
+        aria-label={t("image.choosePhoto")}
       />
     </div>
   );

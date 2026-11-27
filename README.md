@@ -6,10 +6,11 @@ Built with **React 19, TypeScript, and Vite**.
 
 ## ✨ Features
 
-- Upload photos from your device.
-- Capture photos using your camera.
-- Preview selected images.
+- Resizes photos in the browser.
+- Creates small thumbnails, Clicking a thumbnail opens the full-size photo.
+- Shows the original and compressed file sizes.
 - Store images locally using IndexedDB.
+- Saves photos in a queue
 
 ## 🛠️ Tech Stack
 
@@ -54,7 +55,7 @@ src/
 2. Navigate to the project directory:
 
    ```bash
-   cd demoapp
+   cd demoApp
    ```
 
 3. Install dependencies:
