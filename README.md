@@ -102,4 +102,4 @@ npm run build
 
 ## 🌐 Deployment server for testing
 
-[**https://demoapp.sanjaasuren-e1225.workers.dev**](<>)
+[**Click here →**](https://demoapp.sanjaasuren-e1225.workers.dev)
