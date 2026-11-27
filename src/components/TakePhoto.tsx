@@ -105,7 +105,7 @@ export default function TakePhoto({ onImageSelect }: Props) {
         type="file"
         id="take-photo"
         name="photo"
-        accept="image/jpeg,image/png"
+        accept="image/*"
         capture="environment"
         className="sr-only"
         onChange={handleChange}
