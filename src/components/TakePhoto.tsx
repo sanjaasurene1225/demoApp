@@ -106,8 +106,7 @@ export default function TakePhoto({ onImageSelect }: Props) {
         id="take-photo"
         name="photo"
         accept="image/jpeg,image/png"
-        capture="environment"
-        className="absolute w-px h-px opacity-0"
+        className="sr-only"
         onChange={handleChange}
         aria-label={t("image.takePhoto")}
       />
