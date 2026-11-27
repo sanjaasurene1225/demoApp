@@ -6,18 +6,21 @@ export interface StoredImage {
   original: Blob;
   optimized: Blob;
   thumbnail: Blob;
-
   originalWidth: number;
   originalHeight: number;
-
   optimizedWidth: number;
   optimizedHeight: number;
-
   originalSize: number;
   optimizedSize: number;
   thumbnailSize: number;
-
   createdAt: Date;
+  contentHash?: string;
+
+  // Upload queue
+  uploadStatus?: "pending" | "uploaded";
+  uploadAttempts?: number;
+  lastUploadError?: string;
+  compressionFailed?: boolean;
 }
 
 class ImageDatabase extends Dexie {
@@ -28,6 +31,14 @@ class ImageDatabase extends Dexie {
 
     this.version(1).stores({
       images: "++id, name, createdAt",
+    });
+
+    this.version(2).stores({
+      images: "++id, name, createdAt, &contentHash",
+    });
+
+    this.version(3).stores({
+      images: "++id, name, createdAt, &contentHash, uploadStatus",
     });
   }
 }

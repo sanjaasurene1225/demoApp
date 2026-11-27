@@ -7,7 +7,24 @@ export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
     const file = event.target.files?.[0];
 
     if (file) {
-      onImageSelect(file);
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      if (file.size > maxSize) {
+        alert("File size exceeds the 5MB limit.");
+        return;
+      }
+
+      const allowedTypes = ["image/jpeg", "image/png"];
+      if (!allowedTypes.includes(file.type)) {
+        alert("Only JPG and PNG files are allowed.");
+        return;
+      }
+
+      try {
+        onImageSelect(file);
+      } catch (error) {
+        console.error("Error selecting image:", error);
+        alert("An error occurred while selecting the image.");
+      }
     }
   };
 
@@ -29,6 +46,7 @@ export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
         accept="image/*"
         className="sr-only"
         onChange={handleChange}
+        aria-label="Upload an image file"
       />
     </div>
   );

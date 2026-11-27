@@ -9,7 +9,24 @@ export default function TakePhoto({ onImageSelect }: Props) {
     const file = event.target.files?.[0];
 
     if (file) {
-      onImageSelect(file);
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      if (file.size > maxSize) {
+        alert("File size exceeds the 5MB limit.");
+        return;
+      }
+
+      const allowedTypes = ["image/jpeg", "image/png"];
+      if (!allowedTypes.includes(file.type)) {
+        alert("Only JPG and PNG files are allowed.");
+        return;
+      }
+
+      try {
+        onImageSelect(file);
+      } catch (error) {
+        console.error("Error selecting photo:", error);
+        alert("An error occurred while selecting the photo.");
+      }
     }
 
     // Allow selecting the same image again
@@ -37,6 +54,7 @@ export default function TakePhoto({ onImageSelect }: Props) {
         capture="environment"
         className="sr-only"
         onChange={handleChange}
+        aria-label="Take a photo using your device camera"
       />
     </div>
   );
