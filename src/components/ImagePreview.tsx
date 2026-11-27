@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { resizeImage } from "@/utils/resizeImage";
 import { createThumbnail } from "@/utils/createThumbnail";
+
 interface Props {
   file: File | null;
 }
@@ -8,6 +9,7 @@ interface Props {
 export default function ImagePreview({ file }: Props) {
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [optimizedUrl, setOptimizedUrl] = useState<string | null>(null);
+  const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
 
   const [originalWidth, setOriginalWidth] = useState<number | null>(null);
   const [originalHeight, setOriginalHeight] = useState<number | null>(null);
@@ -17,8 +19,6 @@ export default function ImagePreview({ file }: Props) {
   const [optimizedFile, setOptimizedFile] = useState<File | null>(null);
   const [thumbnailSize, setThumbnailSize] = useState<number | null>(null);
 
-  const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLargeImage, setShowLargeImage] = useState(false);
@@ -27,6 +27,7 @@ export default function ImagePreview({ file }: Props) {
     if (!file) {
       setThumbnailUrl(null);
       setOptimizedUrl(null);
+      setOriginalPreviewUrl(null);
       setOriginalWidth(null);
       setOriginalHeight(null);
       setOptimizedWidth(null);
@@ -34,33 +35,39 @@ export default function ImagePreview({ file }: Props) {
       setOptimizedFile(null);
       setThumbnailSize(null);
       setError(null);
+      setLoading(false);
       setShowLargeImage(false);
-
       return;
     }
-    const originalUrl = URL.createObjectURL(file);
-    setOriginalPreviewUrl(originalUrl);
 
     let cancelled = false;
+
+    const originalUrl = URL.createObjectURL(file);
+
     let thumbnailObjectUrl: string | null = null;
     let optimizedObjectUrl: string | null = null;
 
-    const processImage = async () => {
-      setLoading(true);
-      setError(null);
-      setThumbnailUrl(null);
-      setOptimizedUrl(null);
-      setOptimizedFile(null);
-      setShowLargeImage(false);
+    setOriginalPreviewUrl(originalUrl);
+    setThumbnailUrl(null);
+    setOptimizedUrl(null);
+    setOptimizedFile(null);
+    setThumbnailSize(null);
+    setOriginalWidth(null);
+    setOriginalHeight(null);
+    setOptimizedWidth(null);
+    setOptimizedHeight(null);
+    setError(null);
+    setLoading(true);
+    setShowLargeImage(false);
 
+    const processImage = async () => {
       try {
         // Get original dimensions
-        const bitmap = await createImageBitmap(file, {
-          imageOrientation: "from-image",
-        });
+        const bitmap = await createImageBitmap(file);
 
         const originalW = bitmap.width;
         const originalH = bitmap.height;
+
         bitmap.close();
 
         if (cancelled) return;
@@ -68,7 +75,7 @@ export default function ImagePreview({ file }: Props) {
         setOriginalWidth(originalW);
         setOriginalHeight(originalH);
 
-        // Create optimized full-size image
+        // Resize original image
         const optimized = await resizeImage(file, {
           maxSize: 1600,
           quality: 0.75,
@@ -88,12 +95,12 @@ export default function ImagePreview({ file }: Props) {
 
         if (cancelled) return;
 
-        // Create small thumbnail from optimized image
+        // Generate thumbnail
         const thumbnailBlob = await createThumbnail(optimized, 400, 0.65, 50 * 1024);
 
         if (cancelled) return;
 
-        // Create URLs
+        // Generate object URLs
         optimizedObjectUrl = URL.createObjectURL(optimized);
         thumbnailObjectUrl = URL.createObjectURL(thumbnailBlob);
 
@@ -107,7 +114,8 @@ export default function ImagePreview({ file }: Props) {
       } catch (err) {
         if (!cancelled) {
           console.error("Image processing error:", err);
-          setError("Unable to process image.");
+
+          setError(err instanceof Error ? err.message : "Unable to process image.");
         }
       } finally {
         if (!cancelled) {
@@ -121,15 +129,13 @@ export default function ImagePreview({ file }: Props) {
     return () => {
       cancelled = true;
 
+      URL.revokeObjectURL(originalUrl);
+
       if (thumbnailObjectUrl) {
         URL.revokeObjectURL(thumbnailObjectUrl);
       }
 
       if (optimizedObjectUrl) {
-        URL.revokeObjectURL(optimizedObjectUrl);
-      }
-
-      if (originalPreviewUrl) {
         URL.revokeObjectURL(optimizedObjectUrl);
       }
     };
@@ -139,12 +145,13 @@ export default function ImagePreview({ file }: Props) {
     <div className="flex w-full min-w-0 flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-4">
       {file ? (
         <div className="flex w-full max-w-md min-w-0 flex-col items-center gap-3">
-          {/* Thumbnail */}
-          {thumbnailUrl || originalPreviewUrl ? (
+          {/* Thumbnail / Immediate Preview */}
+          {(thumbnailUrl || originalPreviewUrl) && (
             <button
               type="button"
               onClick={() => setShowLargeImage(true)}
-              className="cursor-pointer rounded-lg"
+              className="cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              title="Click to view larger image"
             >
               <img
                 src={thumbnailUrl || originalPreviewUrl || ""}
@@ -152,11 +159,11 @@ export default function ImagePreview({ file }: Props) {
                 className="block max-h-[200px] max-w-full rounded-lg object-contain"
               />
             </button>
-          ) : (
-            <p>Processing image...</p>
           )}
 
-          {/* Image information */}
+          {loading && <p className="text-sm text-blue-600">Processing image...</p>}
+
+          {/* Image Information */}
           <div className="w-full min-w-0 space-y-1">
             <p className="break-words text-sm font-medium text-gray-700">{file.name}</p>
 
@@ -182,7 +189,7 @@ export default function ImagePreview({ file }: Props) {
                   Size: {(optimizedFile.size / 1024).toFixed(2)} KB
                 </p>
 
-                <p className="text-xs text-gray-500">Format: WebP | Quality: 75</p>
+                <p className="text-xs text-gray-500">Format: {optimizedFile.type} | Quality: 75</p>
 
                 <div className="my-2 border-t border-gray-200" />
 
@@ -193,8 +200,6 @@ export default function ImagePreview({ file }: Props) {
                 <p className="text-xs text-gray-500">
                   Size: {thumbnailSize !== null ? `${(thumbnailSize / 1024).toFixed(2)} KB` : "..."}
                 </p>
-
-                <p className="text-xs text-green-700">Click thumbnail to view larger photo</p>
               </>
             )}
 
@@ -208,8 +213,8 @@ export default function ImagePreview({ file }: Props) {
         </div>
       )}
 
-      {/* Larger image modal */}
-      {showLargeImage && optimizedUrl && (
+      {/* Larger Image Modal */}
+      {showLargeImage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           onClick={() => setShowLargeImage(false)}
@@ -224,8 +229,8 @@ export default function ImagePreview({ file }: Props) {
           </button>
 
           <img
-            src={optimizedUrl}
-            alt="Larger optimized photo"
+            src={optimizedUrl || originalPreviewUrl || ""}
+            alt="Larger photo"
             className="max-h-[90vh] max-w-[90vw] object-contain"
             onClick={(event) => event.stopPropagation()}
           />
