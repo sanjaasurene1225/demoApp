@@ -29,10 +29,13 @@ Built with **React 19, TypeScript, and Vite**.
 src/
 ├── assets/         # Static assets
 ├── components/     # Reusable UI components
-├── db/             # DB
-├── services/       # Some ervices
-├── types/          # Types would be here
+├── contexts/       # Global state management and React context providers
+├── db/             # Database configuration and operations
+├── locales/        # Translation files for supported languages
+├── services/       # Application services and business logic
+├── types/          # TypeScript interfaces and type definitions
 ├── App.tsx         # Main application component
+├── i18n.ts         # Internationalization configuration and language initialization
 ├── index.css       # Global styles
 └── main.tsx        # Application entry point
 ```
