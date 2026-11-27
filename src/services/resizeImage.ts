@@ -26,6 +26,33 @@ const loadImage = (file: File): Promise<HTMLImageElement> => {
   });
 };
 
+// Convert canvas to Blob and verify the actual format.
+const canvasToBlob = (
+  canvas: HTMLCanvasElement,
+  format: ImageFormat,
+  quality: number,
+): Promise<Blob> => {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error(`Failed to encode ${format}.`));
+          return;
+        }
+
+        if (blob.type !== format) {
+          reject(new Error(`Unsupported output format: ${format}.`));
+          return;
+        }
+
+        resolve(blob);
+      },
+      format,
+      quality,
+    );
+  });
+};
+
 export const resizeImage = async (file: File, options: ResizeImageOptions = {}): Promise<File> => {
   const { maxSize = 1600, quality = 0.75, format = "image/webp", maxFileSizeKB = 500 } = options;
 
@@ -58,39 +85,40 @@ export const resizeImage = async (file: File, options: ResizeImageOptions = {}):
     context.drawImage(image, 0, 0, width, height);
 
     const maxBytes = maxFileSizeKB * 1024;
-    let currentQuality = quality;
 
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas!.toBlob(
-          (result) => {
-            if (result) resolve(result);
-            else reject(new Error("Image compression failed."));
-          },
-          format,
-          currentQuality,
-        );
-      });
+    // Try preferred format first, then JPEG.
+    const formats: ImageFormat[] =
+      format === "image/webp" ? ["image/webp", "image/jpeg"] : ["image/jpeg"];
 
-      // Some browsers may not support WebP encoding.
-      if (blob.type !== format) {
-        throw new Error(`Unsupported output format: ${format}.`);
+    for (const currentFormat of formats) {
+      let currentQuality = quality;
+
+      for (let attempt = 0; attempt < 12; attempt++) {
+        let blob: Blob;
+
+        try {
+          blob = await canvasToBlob(canvas, currentFormat, currentQuality);
+        } catch (error) {
+          console.warn(`${currentFormat} is unavailable. Trying fallback.`, error);
+          break;
+        }
+
+        if (blob.size <= maxBytes) {
+          const extension = currentFormat === "image/webp" ? "webp" : "jpg";
+
+          const filename = file.name.replace(/\.[^.]+$/, "");
+
+          return new File([blob], `${filename}.${extension}`, {
+            type: currentFormat,
+            lastModified: Date.now(),
+          });
+        }
+
+        currentQuality = Math.max(0.1, currentQuality - 0.05);
       }
-
-      if (blob.size <= maxBytes) {
-        const extension = format === "image/webp" ? "webp" : "jpg";
-        const filename = file.name.replace(/\.[^.]+$/, "");
-
-        return new File([blob], `${filename}.${extension}`, {
-          type: format,
-          lastModified: Date.now(),
-        });
-      }
-
-      currentQuality = Math.max(0.1, currentQuality - 0.05);
     }
 
-    throw new Error("Unable to compress image below 500 KB.");
+    throw new Error(`Unable to compress image below ${maxFileSizeKB} KB.`);
   } finally {
     canvas.width = 0;
     canvas.height = 0;

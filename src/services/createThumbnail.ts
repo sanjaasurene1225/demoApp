@@ -24,7 +24,6 @@ export const createThumbnail = async (
   maxBytes = 50 * 1024,
 ): Promise<Blob> => {
   const image = await loadImage(file);
-
   const canvas = document.createElement("canvas");
 
   try {
@@ -41,32 +40,30 @@ export const createThumbnail = async (
 
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-    let currentQuality = quality;
+    const formats = ["image/webp", "image/jpeg"] as const;
 
-    while (currentQuality >= 0.1) {
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (result) => {
-            if (result) resolve(result);
-            else reject(new Error("Thumbnail creation failed."));
-          },
-          "image/webp",
-          currentQuality,
-        );
-      });
+    for (const format of formats) {
+      let currentQuality = quality;
 
-      if (blob.type !== "image/webp") {
-        throw new Error("WebP thumbnail encoding is unsupported.");
+      while (currentQuality >= 0.1) {
+        const blob = await new Promise<Blob | null>((resolve) => {
+          canvas.toBlob(resolve, format, currentQuality);
+        });
+
+        // Check actual output format.
+        if (!blob || blob.type !== format) {
+          break;
+        }
+
+        if (blob.size <= maxBytes) {
+          return blob;
+        }
+
+        currentQuality = Math.max(0.05, currentQuality - 0.05);
       }
-
-      if (blob.size <= maxBytes) {
-        return blob;
-      }
-
-      currentQuality -= 0.05;
     }
 
-    throw new Error("Unable to create thumbnail below 50 KB.");
+    throw new Error(`Unable to create thumbnail below ${Math.round(maxBytes / 1024)} KB.`);
   } finally {
     canvas.width = 0;
     canvas.height = 0;
