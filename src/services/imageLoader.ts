@@ -15,8 +15,6 @@ export const loadImage = async (file: Blob): Promise<HTMLImageElement> => {
   } catch (error) {
     throw error;
   } finally {
-    // Do not revoke before the image has loaded.
-    // The image is decoded and ready for canvas drawing.
     URL.revokeObjectURL(url);
   }
 };

@@ -16,7 +16,6 @@ export interface StoredImage {
   createdAt: Date;
   contentHash?: string;
 
-  // Upload queue
   uploadStatus?: "pending" | "uploaded";
   uploadAttempts?: number;
   lastUploadError?: string;

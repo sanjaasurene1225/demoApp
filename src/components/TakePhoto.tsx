@@ -1,3 +1,4 @@
+import { Camera } from "lucide-react";
 import React from "react";
 
 interface Props {
@@ -39,7 +40,9 @@ export default function TakePhoto({ onImageSelect }: Props) {
         htmlFor="take-photo"
         className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50"
       >
-        <span className="text-3xl">📷</span>
+        <span className="text-3xl">
+          <Camera />
+        </span>
 
         <span className="text-sm font-medium text-gray-700">Take photo</span>
 

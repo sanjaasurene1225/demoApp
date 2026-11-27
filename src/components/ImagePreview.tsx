@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 
-import { resizeImage } from "@/services/resizeImage";
+import { resizeImage } from "@/services/imageProcessor";
 import { createThumbnail } from "@/services/createThumbnail";
-
 import type { StoredImage } from "@/db/imageDatabase";
 
 interface Props {

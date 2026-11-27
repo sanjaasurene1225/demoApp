@@ -1,32 +1,84 @@
-# React + TypeScript + Vite
+DemoApp
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A modern web application built with React 19, TypeScript, and Vite.
 
-Currently, two official plugins are available:
+🛠️ Tech Stack
+React 19 – Building interactive user interfaces.
+TypeScript – Static typing and improved code maintainability.
+Vite – Fast development server and production build tool.
+Tailwind CSS 4 – Utility-first CSS framework.
+Dexie.js – IndexedDB wrapper for client-side database management.
+Lucide React – Icon library.
+Oxlint – JavaScript and TypeScript linting.
+Oxfmt – Code formatting.
+🚀 Getting Started
+Prerequisites
+Node.js
+npm
+Installation
+Clone the repository:
+bash
+git clone YOUR_REPOSITORY_URL
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Navigate to the project directory:
+bash
+cd demoapp
 
-## React Compiler
+Install dependencies:
+bash
+npm install
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Start the development server:
+bash
+npm run dev
 
-## Expanding the Oxlint configuration
+📜 Available Scripts
+Command Description
+npm run dev Start the development server
+npm run build Type-check and build for production
+npm run preview Preview the production build
+npm run lint Run Oxlint
+npm run format Format files using Oxfmt
+npm run format:check Check code formatting without modifying files
+📁 Project Structure
+text
+src/
+├── assets/ # Static assets
+├── components/ # Reusable UI components
+├── features/ # Feature-specific functionality
+├── hooks/ # Custom React hooks
+├── services/ # Application services
+├── types/ # Shared TypeScript types
+├── utils/ # Utility functions
+├── App.tsx # Main application component
+├── App.css # Application styles
+├── index.css # Global styles
+└── main.tsx # Application entry point
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+🏗️ Production Build
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+Create an optimized production build:
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+bash
+npm run build
+
+The generated files will be available in the dist/ directory.
+
+🧹 Code Quality
+
+This project uses:
+
+Oxlint for code linting.
+Oxfmt for consistent code formatting.
+TypeScript for static type checking during production builds.
+
+Run the following commands before committing changes:
+
+bash
+npm run lint
+npm run format:check
+npm run build
+
+📄 License
+
+This project is private and not currently intended for public distribution.

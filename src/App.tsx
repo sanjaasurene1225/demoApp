@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import "./App.css";
 import ImagePreview from "./components/ImagePreview";
-import PhotoUpload from "./components/PhotoUpload";
+import PhotoUpload from "./components/UploadPhoto";
 import TakePhoto from "./components/TakePhoto";
 import { imageStorage } from "@/services/imageStorage";
 import type { StoredImage } from "@/db/imageDatabase";
@@ -95,7 +94,7 @@ function App() {
     <main className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 rounded-xl border-2 border-dashed border-gray-300 bg-white p-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold">Image Application</h1>
+          <h1 className="text-xl font-semibold">Demo Application</h1>
 
           <span
             className={`rounded-full px-3 py-1 text-sm ${

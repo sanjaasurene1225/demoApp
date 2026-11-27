@@ -1,3 +1,5 @@
+import { Upload } from "lucide-react";
+
 interface PhotoUploadProps {
   onImageSelect: (file: File) => void;
 }
@@ -34,7 +36,10 @@ export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
         htmlFor="file"
         className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 bg-white p-4 transition-colors hover:border-blue-400 hover:bg-blue-50"
       >
-        <span className="text-3xl">📷</span>
+        <span className="text-3xl">
+          <Upload />
+        </span>
+
         <span className="text-sm font-medium text-gray-700">Upload photo</span>
         <span className="text-xs text-gray-500">Click to select an image</span>
       </label>

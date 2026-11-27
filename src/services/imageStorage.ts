@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 import { imageDB, type StoredImage } from "@/db/imageDatabase";
 
-const UPLOAD_ENDPOINT = "https://httpbin.org/post";
+const MOCK_ENDPOINT = "https://httpbin.org/post";
 
 async function generateImageHash(image: Blob): Promise<string> {
   const buffer = await image.arrayBuffer();
@@ -94,7 +94,7 @@ export const imageStorage = {
         }),
       );
 
-      const response = await fetch(UPLOAD_ENDPOINT, {
+      const response = await fetch(MOCK_ENDPOINT, {
         method: "POST",
         body: formData,
       });
