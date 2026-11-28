@@ -1,58 +1,57 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState, useRef } from "react";
 
 import { resizeImage } from "@/services/imageProcessor";
 import { createThumbnail } from "@/services/createThumbnail";
-import type { StoredImage } from "@/db/imageDatabase";
+import { imageStorage } from "@/services/imageStorage";
 
 interface Props {
   file: File | null;
-  onSave: (data: StoredImage) => Promise<void>;
+  onSaved: () => Promise<void>;
 }
 
-export default function ImagePreview({ file, onSave }: Props) {
-  // Image preview URLs
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
-  const [optimizedUrl, setOptimizedUrl] = useState<string | null>(null);
+export default function ImagePreview({ file, onSaved }: Props) {
   const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
+  const [optimizedUrl, setOptimizedUrl] = useState<string | null>(null);
 
-  // Image dimensions
   const [originalWidth, setOriginalWidth] = useState<number | null>(null);
   const [originalHeight, setOriginalHeight] = useState<number | null>(null);
 
   const [optimizedWidth, setOptimizedWidth] = useState<number | null>(null);
   const [optimizedHeight, setOptimizedHeight] = useState<number | null>(null);
 
-  // Processed image data
-  const [optimizedFile, setOptimizedFile] = useState<File | null>(null);
-  const [thumbnailBlob, setThumbnailBlob] = useState<Blob | null>(null);
+  const [optimizedSize, setOptimizedSize] = useState<number | null>(null);
   const [thumbnailSize, setThumbnailSize] = useState<number | null>(null);
 
-  // UI states
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [showLargeImage, setShowLargeImage] = useState(false);
 
-  // Process uploaded image
+  // Keep the latest callback without restarting image processing.
+  const onSavedRef = useRef(onSaved);
+
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+
   useEffect(() => {
     if (!file) {
-      setThumbnailUrl(null);
-      setOptimizedUrl(null);
       setOriginalPreviewUrl(null);
+      setOptimizedUrl(null);
 
       setOriginalWidth(null);
       setOriginalHeight(null);
       setOptimizedWidth(null);
       setOptimizedHeight(null);
 
-      setOptimizedFile(null);
-      setThumbnailBlob(null);
+      setOptimizedSize(null);
       setThumbnailSize(null);
 
+      setLoading(false);
+      setSaving(false);
       setError(null);
       setSuccess(null);
-      setLoading(false);
       setShowLargeImage(false);
 
       return;
@@ -61,31 +60,55 @@ export default function ImagePreview({ file, onSave }: Props) {
     let cancelled = false;
 
     const originalUrl = URL.createObjectURL(file);
-
-    let thumbnailObjectUrl: string | null = null;
     let optimizedObjectUrl: string | null = null;
 
     setOriginalPreviewUrl(originalUrl);
-    setThumbnailUrl(null);
     setOptimizedUrl(null);
-
-    setOptimizedFile(null);
-    setThumbnailBlob(null);
-    setThumbnailSize(null);
 
     setOriginalWidth(null);
     setOriginalHeight(null);
     setOptimizedWidth(null);
     setOptimizedHeight(null);
 
+    setOptimizedSize(null);
+    setThumbnailSize(null);
+
+    setLoading(true);
+    setSaving(true);
     setError(null);
     setSuccess(null);
-    setLoading(true);
     setShowLargeImage(false);
 
     const processImage = async () => {
+      let recordId: number | undefined;
+
       try {
-        // 1. Get original dimensions
+        // STEP 1: Save original BEFORE processing.
+        const saved = await imageStorage.saveOriginal(file);
+
+        if (cancelled) return;
+
+        if (saved.duplicate) {
+          setSuccess("This photo is already saved.");
+
+          await onSavedRef.current();
+          return;
+        }
+
+        recordId = saved.id;
+
+        await onSaved();
+        if (recordId === undefined) {
+          throw new Error("Unable to save original photo.");
+        }
+
+        // STEP 2: Immediately refresh gallery.
+        // Original is already safely stored in IndexedDB.
+        await onSavedRef.current();
+
+        if (cancelled) return;
+
+        // STEP 3: Get original dimensions.
         const bitmap = await createImageBitmap(file);
 
         const originalW = bitmap.width;
@@ -98,7 +121,7 @@ export default function ImagePreview({ file, onSave }: Props) {
         setOriginalWidth(originalW);
         setOriginalHeight(originalH);
 
-        // 2. Resize original image
+        // STEP 4: Compress image.
         const optimized = await resizeImage(file, {
           maxSize: 1600,
           quality: 0.75,
@@ -108,7 +131,7 @@ export default function ImagePreview({ file, onSave }: Props) {
 
         if (cancelled) return;
 
-        // 3. Get optimized dimensions
+        // STEP 5: Get optimized dimensions.
         const optimizedBitmap = await createImageBitmap(optimized);
 
         const optimizedW = optimizedBitmap.width;
@@ -118,49 +141,77 @@ export default function ImagePreview({ file, onSave }: Props) {
 
         if (cancelled) return;
 
-        // 4. Generate thumbnail
+        // STEP 6: Generate thumbnail.
         const thumbnail = await createThumbnail(optimized, 400, 0.65, 50 * 1024);
 
         if (cancelled) return;
 
-        // 5. Generate object URLs
-        optimizedObjectUrl = URL.createObjectURL(optimized);
-        thumbnailObjectUrl = URL.createObjectURL(thumbnail);
+        // STEP 7: Update existing IndexedDB record.
+        await imageStorage.updateProcessedImage(recordId, {
+          optimized,
+          thumbnail,
+          originalWidth: originalW,
+          originalHeight: originalH,
+          optimizedWidth: optimizedW,
+          optimizedHeight: optimizedH,
+        });
 
-        // 6. Update states
+        if (cancelled) return;
+
+        // STEP 8: Update preview.
+        optimizedObjectUrl = URL.createObjectURL(optimized);
+
         setOptimizedUrl(optimizedObjectUrl);
-        setThumbnailUrl(thumbnailObjectUrl);
 
         setOptimizedWidth(optimizedW);
         setOptimizedHeight(optimizedH);
 
-        setOptimizedFile(optimized);
-        setThumbnailBlob(thumbnail);
+        setOptimizedSize(optimized.size);
         setThumbnailSize(thumbnail.size);
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Image processing error:", err);
 
-          setError(err instanceof Error ? err.message : "Unable to process image.");
+        setSuccess("Photo saved and processed successfully.");
+
+        // Refresh gallery with optimized thumbnail.
+        await onSavedRef.current();
+      } catch (err) {
+        if (cancelled) return;
+
+        console.error("Image processing error:", err);
+
+        // If original was already saved, preserve it.
+        if (recordId !== undefined) {
+          try {
+            await imageStorage.markCompressionFailed(recordId);
+
+            if (cancelled) return;
+
+            setSuccess("Original photo saved. Compression failed; original will be uploaded.");
+
+            await onSavedRef.current();
+          } catch (storageError) {
+            console.error("Could not update saved photo:", storageError);
+
+            setError(
+              "Photo processing failed. The original remains saved if the initial save succeeded.",
+            );
+          }
+        } else {
+          setError(err instanceof Error ? err.message : "Unable to save original photo.");
         }
       } finally {
         if (!cancelled) {
           setLoading(false);
+          setSaving(false);
         }
       }
     };
 
-    processImage();
+    void processImage();
 
-    // Cleanup object URLs
     return () => {
       cancelled = true;
 
       URL.revokeObjectURL(originalUrl);
-
-      if (thumbnailObjectUrl) {
-        URL.revokeObjectURL(thumbnailObjectUrl);
-      }
 
       if (optimizedObjectUrl) {
         URL.revokeObjectURL(optimizedObjectUrl);
@@ -168,97 +219,33 @@ export default function ImagePreview({ file, onSave }: Props) {
     };
   }, [file]);
 
-  // Save image to IndexedDB through parent callback
-  const handleSave = async () => {
-    if (
-      !file ||
-      !optimizedFile ||
-      !thumbnailBlob ||
-      originalWidth === null ||
-      originalHeight === null ||
-      optimizedWidth === null ||
-      optimizedHeight === null
-    ) {
-      return;
-    }
-
-    try {
-      setSaving(true);
-      setError(null);
-      setSuccess(null);
-
-      await onSave({
-        name: file.name,
-
-        // Original image
-        original: file,
-
-        // Optimized WebP image
-        optimized: optimizedFile,
-
-        // Thumbnail
-        thumbnail: thumbnailBlob,
-
-        // Original dimensions
-        originalWidth,
-        originalHeight,
-
-        // Optimized dimensions
-        optimizedWidth,
-        optimizedHeight,
-
-        // File sizes
-        originalSize: file.size,
-        optimizedSize: optimizedFile.size,
-        thumbnailSize: thumbnailBlob.size,
-
-        createdAt: new Date(),
-      });
-
-      setSuccess("Image saved successfully!");
-    } catch (err) {
-      console.error("Image saving error:", err);
-
-      setError(err instanceof Error ? err.message : "Unable to save image.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div
       className="
-      flex w-full min-w-0 flex-col
-      items-center justify-center
-      rounded-lg border-2 border-dashed
-      border-gray-300 bg-white p-4
-      transition-colors duration-200
-      dark:border-gray-700 dark:bg-gray-900
-    "
+        flex w-full min-w-0 flex-col
+        items-center justify-center
+        rounded-lg border-2 border-dashed
+        border-gray-300 bg-white p-4
+        dark:border-gray-700 dark:bg-gray-900
+      "
     >
       {file ? (
-        <div
-          className="
-          flex w-full max-w-md min-w-0
-          flex-col items-center gap-3
-        "
-        >
-          {/* Thumbnail / Immediate Preview */}
-          {(thumbnailUrl || originalPreviewUrl) && (
+        <div className="flex w-full max-w-md flex-col items-center gap-3">
+          {/* Photo preview */}
+          {(optimizedUrl || originalPreviewUrl) && (
             <button
               type="button"
               onClick={() => setShowLargeImage(true)}
               className="
-                cursor-pointer rounded-lg
+                rounded-lg
                 focus:outline-none
-                focus:ring-2 focus:ring-blue-500
-                focus:ring-offset-2
-                dark:focus:ring-offset-gray-900
+                focus:ring-2
+                focus:ring-blue-500
               "
-              title="Click to view larger image"
+              title="View larger image"
             >
               <img
-                src={thumbnailUrl || originalPreviewUrl || ""}
+                src={optimizedUrl || originalPreviewUrl || ""}
                 alt="Photo preview"
                 className="
                   block max-h-[200px]
@@ -269,214 +256,75 @@ export default function ImagePreview({ file, onSave }: Props) {
             </button>
           )}
 
-          {/* Processing */}
-          {loading && (
-            <p
-              className="
-              text-sm text-blue-600
-              dark:text-blue-400
-            "
-            >
-              Processing image...
-            </p>
-          )}
-
-          {/* Image Information */}
-          <div
-            className="
-            w-full min-w-0 space-y-1
-          "
-          >
-            <p
-              className="
-              break-words text-sm font-medium
-              text-gray-700 dark:text-gray-200
-            "
-            >
+          {/* Image information */}
+          <div className="w-full space-y-2">
+            <p className="break-words text-sm font-medium text-gray-700 dark:text-gray-200">
               {file.name}
             </p>
 
-            <p
-              className="
-              text-xs text-gray-500
-              dark:text-gray-400
-            "
-            >
+            <p className="text-xs text-gray-500 dark:text-gray-400">
               Original size: {(file.size / 1024).toFixed(2)} KB
             </p>
 
-            <p
-              className="
-              text-xs text-gray-500
-              dark:text-gray-400
-            "
-            >
-              Original dimensions: {originalWidth ?? "..."} × {originalHeight ?? "..."} px
-            </p>
+            {originalWidth !== null && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Original dimensions: {originalWidth} × {originalHeight} px
+              </p>
+            )}
 
-            {/* Optimized Image Information */}
-            {optimizedFile && (
+            {optimizedSize !== null && (
               <>
-                <div
-                  className="
-                  my-2 border-t
-                  border-gray-200
-                  dark:border-gray-700
-                "
-                />
+                <div className="border-t border-gray-200 dark:border-gray-700" />
 
-                <p
-                  className="
-                  text-xs font-medium
-                  text-green-700
-                  dark:text-green-400
-                "
-                >
+                <p className="text-xs font-medium text-green-700 dark:text-green-400">
                   Optimized image
                 </p>
 
-                <p
-                  className="
-                  text-xs text-gray-500
-                  dark:text-gray-400
-                "
-                >
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   Dimensions: {optimizedWidth} × {optimizedHeight} px
                 </p>
 
-                <p
-                  className="
-                  text-xs text-gray-500
-                  dark:text-gray-400
-                "
-                >
-                  Size: {(optimizedFile.size / 1024).toFixed(2)} KB
-                </p>
-
-                <p
-                  className="
-                  text-xs text-gray-500
-                  dark:text-gray-400
-                "
-                >
-                  Format: {optimizedFile.type} | Quality: 75
-                </p>
-
-                <div
-                  className="
-                  my-2 border-t
-                  border-gray-200
-                  dark:border-gray-700
-                "
-                />
-
-                {/* Thumbnail Information */}
-                <p
-                  className="
-                  text-xs font-medium
-                  text-green-700
-                  dark:text-green-400
-                "
-                >
-                  Thumbnail
-                </p>
-
-                <p
-                  className="
-                  text-xs text-gray-500
-                  dark:text-gray-400
-                "
-                >
-                  Maximum dimension: 400 px
-                </p>
-
-                <p
-                  className="
-                  text-xs text-gray-500
-                  dark:text-gray-400
-                "
-                >
-                  Size: {thumbnailSize !== null ? `${(thumbnailSize / 1024).toFixed(2)} KB` : "..."}
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Size: {(optimizedSize / 1024).toFixed(2)} KB
                 </p>
               </>
             )}
 
-            {/* Error Message */}
-            {error && (
-              <p
-                className="
-                text-xs text-red-600
-                dark:text-red-400
-              "
-              >
-                {error}
+            {thumbnailSize !== null && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Thumbnail: {(thumbnailSize / 1024).toFixed(2)} KB
               </p>
             )}
 
-            {/* Success Message */}
-            {success && (
-              <p
-                className="
-                text-xs text-green-600
-                dark:text-green-400
-              "
-              >
-                {success}
+            {/* Processing status */}
+            {saving && (
+              <p className="text-xs text-blue-600 dark:text-blue-400">
+                Protecting original photo in local storage...
               </p>
             )}
+
+            {loading && (
+              <p className="text-sm text-blue-600 dark:text-blue-400">Processing photo...</p>
+            )}
+
+            {success && <p className="text-sm text-green-600 dark:text-green-400">{success}</p>}
+
+            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           </div>
-
-          {/* Save to IndexedDB */}
-          {optimizedFile && thumbnailBlob && (
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving || loading}
-              className="
-                mt-3 rounded-lg
-                bg-blue-600 px-5 py-2
-                text-sm font-medium text-white
-                transition-colors
-                hover:bg-blue-700
-                dark:bg-blue-500
-                dark:hover:bg-blue-600
-                disabled:cursor-not-allowed
-                disabled:opacity-50
-              "
-            >
-              {saving ? "Saving..." : "Save to IndexedDB"}
-            </button>
-          )}
         </div>
       ) : (
         <div className="py-12 text-center">
-          <p
-            className="
-            text-gray-500 dark:text-gray-400
-          "
-          >
-            Image Preview
-          </p>
-
-          <p
-            className="
-            text-sm text-gray-400
-            dark:text-gray-500
-          "
-          >
-            No image selected
-          </p>
+          <p className="text-gray-500 dark:text-gray-400">No image selected</p>
         </div>
       )}
 
-      {/* Larger Image Modal */}
+      {/* Larger image preview */}
       {showLargeImage && (
         <div
           className="
             fixed inset-0 z-50
             flex items-center justify-center
             bg-black/80 p-4
-            backdrop-blur-sm
           "
           onClick={() => setShowLargeImage(false)}
           role="dialog"
@@ -489,7 +337,6 @@ export default function ImagePreview({ file, onSave }: Props) {
             className="
               absolute right-5 top-5
               text-3xl text-white
-              transition-colors
               hover:text-gray-300
             "
             aria-label="Close image"

@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 import { imageDB, type StoredImage } from "@/db/imageDatabase";
 
-const MOCK_ENDPOINT = "https://httpbin.org/post";
+const MOCK_ENDPOINT = "/api/upload";
 
 async function generateImageHash(image: Blob): Promise<string> {
   const buffer = await image.arrayBuffer();
@@ -13,8 +13,9 @@ async function generateImageHash(image: Blob): Promise<string> {
 }
 
 export const imageStorage = {
-  async save(data: StoredImage) {
-    const contentHash = await generateImageHash(data.original);
+  // 1. Save original image immediately
+  async saveOriginal(file: File) {
+    const contentHash = await generateImageHash(file);
 
     const existing = await imageDB.images.where("contentHash").equals(contentHash).first();
 
@@ -27,11 +28,31 @@ export const imageStorage = {
 
     try {
       const id = await imageDB.images.add({
-        ...data,
+        name: file.name,
+
+        // Preserve original as the safety copy
+        original: file,
+
+        // Initially use original until processing completes
+        optimized: file,
+        thumbnail: file,
+
+        originalWidth: 0,
+        originalHeight: 0,
+        optimizedWidth: 0,
+        optimizedHeight: 0,
+
+        originalSize: file.size,
+        optimizedSize: file.size,
+        thumbnailSize: file.size,
+
+        createdAt: new Date(),
         contentHash,
+
         uploadStatus: "pending",
         uploadAttempts: 0,
-        lastUploadError: undefined,
+        compressionFailed: false,
+        processingStatus: "processing",
       });
 
       return {
@@ -52,6 +73,62 @@ export const imageStorage = {
     }
   },
 
+  // 2. Update existing record after successful processing
+  async updateProcessedImage(
+    id: number,
+    data: {
+      optimized: Blob;
+      thumbnail: Blob;
+      originalWidth: number;
+      originalHeight: number;
+      optimizedWidth: number;
+      optimizedHeight: number;
+    },
+  ) {
+    const image = await imageDB.images.get(id);
+
+    if (!image) {
+      throw new Error("Original image not found in IndexedDB.");
+    }
+
+    return await imageDB.images.update(id, {
+      optimized: data.optimized,
+      thumbnail: data.thumbnail,
+
+      originalWidth: data.originalWidth,
+      originalHeight: data.originalHeight,
+
+      optimizedWidth: data.optimizedWidth,
+      optimizedHeight: data.optimizedHeight,
+
+      optimizedSize: data.optimized.size,
+      thumbnailSize: data.thumbnail.size,
+
+      compressionFailed: false,
+      processingStatus: "completed",
+    });
+  },
+
+  // 3. Preserve original if compression fails
+  async markCompressionFailed(id: number) {
+    const image = await imageDB.images.get(id);
+
+    if (!image) {
+      throw new Error("Original image not found in IndexedDB.");
+    }
+
+    return await imageDB.images.update(id, {
+      optimized: image.original,
+      thumbnail: image.original,
+
+      optimizedSize: image.original.size,
+      thumbnailSize: image.original.size,
+
+      compressionFailed: true,
+      processingStatus: "failed",
+    });
+  },
+
   async getAll() {
     return await imageDB.images.orderBy("createdAt").reverse().toArray();
   },
@@ -60,11 +137,16 @@ export const imageStorage = {
     return await imageDB.images.get(id);
   },
 
+  // 4. Get images ready for upload
   async getPending() {
-    // Older records without uploadStatus are also treated as pending.
-    return await imageDB.images.filter((image) => image.uploadStatus !== "uploaded").toArray();
+    return await imageDB.images
+      .filter(
+        (image) => image.uploadStatus !== "uploaded" && image.processingStatus !== "processing",
+      )
+      .toArray();
   },
 
+  // 5. Upload image
   async upload(id: number) {
     const image = await imageDB.images.get(id);
 
@@ -76,10 +158,15 @@ export const imageStorage = {
       return;
     }
 
+    // Never upload an image still being processed
+    if (image.processingStatus === "processing") {
+      return;
+    }
+
     try {
       const formData = new FormData();
 
-      // Use the compressed image, or the original if compression failed.
+      // Preserve original as fallback
       const uploadFile = image.compressionFailed ? image.original : image.optimized;
 
       formData.append("image", uploadFile, image.name);
@@ -120,14 +207,12 @@ export const imageStorage = {
     }
   },
 
+  // 6. Upload all pending images sequentially
   async uploadPending() {
-    if (!navigator.onLine) {
-      return;
-    }
+    if (!navigator.onLine) return;
 
     const pendingImages = await this.getPending();
 
-    // Upload sequentially to avoid overwhelming the connection.
     for (const image of pendingImages) {
       if (!navigator.onLine) break;
       if (!image.id) continue;
