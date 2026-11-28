@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 
 import { resizeImage } from "@/services/imageProcessor";
 import { createThumbnail } from "@/services/createThumbnail";
@@ -11,15 +11,19 @@ interface Props {
 
 export default function ImagePreview({ file, onSaved }: Props) {
   const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
+
   const [optimizedUrl, setOptimizedUrl] = useState<string | null>(null);
 
   const [originalWidth, setOriginalWidth] = useState<number | null>(null);
+
   const [originalHeight, setOriginalHeight] = useState<number | null>(null);
 
   const [optimizedWidth, setOptimizedWidth] = useState<number | null>(null);
+
   const [optimizedHeight, setOptimizedHeight] = useState<number | null>(null);
 
   const [optimizedSize, setOptimizedSize] = useState<number | null>(null);
+
   const [thumbnailSize, setThumbnailSize] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -28,15 +32,21 @@ export default function ImagePreview({ file, onSaved }: Props) {
   const [success, setSuccess] = useState<string | null>(null);
   const [showLargeImage, setShowLargeImage] = useState(false);
 
-  // Keep the latest callback without restarting image processing.
-  const onSavedRef = useRef(onSaved);
-
   useEffect(() => {
-    onSavedRef.current = onSaved;
-  }, [onSaved]);
+    if (!file) return;
 
-  useEffect(() => {
-    if (!file) {
+    let cancelled = false;
+    let recordId: number | undefined;
+    let originalUrl: string | null = null;
+    let optimizedObjectUrl: string | null = null;
+
+    const processImage = async () => {
+      setLoading(true);
+      setSaving(true);
+      setError(null);
+      setSuccess(null);
+      setShowLargeImage(false);
+
       setOriginalPreviewUrl(null);
       setOptimizedUrl(null);
 
@@ -48,67 +58,30 @@ export default function ImagePreview({ file, onSaved }: Props) {
       setOptimizedSize(null);
       setThumbnailSize(null);
 
-      setLoading(false);
-      setSaving(false);
-      setError(null);
-      setSuccess(null);
-      setShowLargeImage(false);
-
-      return;
-    }
-
-    let cancelled = false;
-
-    const originalUrl = URL.createObjectURL(file);
-    let optimizedObjectUrl: string | null = null;
-
-    setOriginalPreviewUrl(originalUrl);
-    setOptimizedUrl(null);
-
-    setOriginalWidth(null);
-    setOriginalHeight(null);
-    setOptimizedWidth(null);
-    setOptimizedHeight(null);
-
-    setOptimizedSize(null);
-    setThumbnailSize(null);
-
-    setLoading(true);
-    setSaving(true);
-    setError(null);
-    setSuccess(null);
-    setShowLargeImage(false);
-
-    const processImage = async () => {
-      let recordId: number | undefined;
-
       try {
-        // STEP 1: Save original BEFORE processing.
+        // STEP 1: Save original immediately.
         const saved = await imageStorage.saveOriginal(file);
 
-        if (cancelled) return;
-
         if (saved.duplicate) {
-          setSuccess("This photo is already saved.");
-
-          await onSavedRef.current();
+          if (!cancelled) {
+            setSuccess("This photo is already saved.");
+            await onSaved();
+          }
           return;
+        }
+
+        if (saved.id === undefined) {
+          throw new Error("Unable to save original photo.");
         }
 
         recordId = saved.id;
 
-        await onSaved();
-        if (recordId === undefined) {
-          throw new Error("Unable to save original photo.");
-        }
-
-        // STEP 2: Immediately refresh gallery.
-        // Original is already safely stored in IndexedDB.
-        await onSavedRef.current();
-
         if (cancelled) return;
 
-        // STEP 3: Get original dimensions.
+        originalUrl = URL.createObjectURL(file);
+        setOriginalPreviewUrl(originalUrl);
+
+        // STEP 2: Get original dimensions.
         const bitmap = await createImageBitmap(file);
 
         const originalW = bitmap.width;
@@ -121,7 +94,7 @@ export default function ImagePreview({ file, onSaved }: Props) {
         setOriginalWidth(originalW);
         setOriginalHeight(originalH);
 
-        // STEP 4: Compress image.
+        // STEP 3: Compress main image.
         const optimized = await resizeImage(file, {
           maxSize: 1600,
           quality: 0.75,
@@ -131,7 +104,7 @@ export default function ImagePreview({ file, onSaved }: Props) {
 
         if (cancelled) return;
 
-        // STEP 5: Get optimized dimensions.
+        // STEP 4: Get optimized dimensions.
         const optimizedBitmap = await createImageBitmap(optimized);
 
         const optimizedW = optimizedBitmap.width;
@@ -141,12 +114,12 @@ export default function ImagePreview({ file, onSaved }: Props) {
 
         if (cancelled) return;
 
-        // STEP 6: Generate thumbnail.
+        // STEP 5: Generate thumbnail.
         const thumbnail = await createThumbnail(optimized, 400, 0.65, 50 * 1024);
 
         if (cancelled) return;
 
-        // STEP 7: Update existing IndexedDB record.
+        // STEP 6: Save processed images.
         await imageStorage.updateProcessedImage(recordId, {
           optimized,
           thumbnail,
@@ -158,7 +131,7 @@ export default function ImagePreview({ file, onSaved }: Props) {
 
         if (cancelled) return;
 
-        // STEP 8: Update preview.
+        // STEP 7: Update preview.
         optimizedObjectUrl = URL.createObjectURL(optimized);
 
         setOptimizedUrl(optimizedObjectUrl);
@@ -170,38 +143,36 @@ export default function ImagePreview({ file, onSaved }: Props) {
         setThumbnailSize(thumbnail.size);
 
         setSuccess("Photo saved and processed successfully.");
-
-        // Refresh gallery with optimized thumbnail.
-        await onSavedRef.current();
       } catch (err) {
-        if (cancelled) return;
-
         console.error("Image processing error:", err);
 
-        // If original was already saved, preserve it.
+        // STEP 8: Keep original if processing fails.
         if (recordId !== undefined) {
           try {
             await imageStorage.markCompressionFailed(recordId);
 
-            if (cancelled) return;
-
-            setSuccess("Original photo saved. Compression failed; original will be uploaded.");
-
-            await onSavedRef.current();
+            if (!cancelled) {
+              setSuccess("Original photo saved. Compression failed; original will be uploaded.");
+            }
           } catch (storageError) {
             console.error("Could not update saved photo:", storageError);
 
-            setError(
-              "Photo processing failed. The original remains saved if the initial save succeeded.",
-            );
+            if (!cancelled) {
+              setError(
+                "Unable to update image storage. Original remains in IndexedDB if the initial save succeeded.",
+              );
+            }
           }
-        } else {
+        } else if (!cancelled) {
           setError(err instanceof Error ? err.message : "Unable to save original photo.");
         }
       } finally {
+        // STEP 9: Notify parent after processing has finished.
         if (!cancelled) {
           setLoading(false);
           setSaving(false);
+
+          await onSaved();
         }
       }
     };
@@ -211,52 +182,35 @@ export default function ImagePreview({ file, onSaved }: Props) {
     return () => {
       cancelled = true;
 
-      URL.revokeObjectURL(originalUrl);
+      if (originalUrl) {
+        URL.revokeObjectURL(originalUrl);
+      }
 
       if (optimizedObjectUrl) {
         URL.revokeObjectURL(optimizedObjectUrl);
       }
     };
-  }, [file]);
+  }, [file, onSaved]);
 
   return (
-    <div
-      className="
-        flex w-full min-w-0 flex-col
-        items-center justify-center
-        rounded-lg border-2 border-dashed
-        border-gray-300 bg-white p-4
-        dark:border-gray-700 dark:bg-gray-900
-      "
-    >
+    <div className="flex w-full min-w-0 flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
       {file ? (
         <div className="flex w-full max-w-md flex-col items-center gap-3">
-          {/* Photo preview */}
           {(optimizedUrl || originalPreviewUrl) && (
             <button
               type="button"
               onClick={() => setShowLargeImage(true)}
-              className="
-                rounded-lg
-                focus:outline-none
-                focus:ring-2
-                focus:ring-blue-500
-              "
+              className="rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               title="View larger image"
             >
               <img
                 src={optimizedUrl || originalPreviewUrl || ""}
                 alt="Photo preview"
-                className="
-                  block max-h-[200px]
-                  max-w-full rounded-lg
-                  object-contain
-                "
+                className="block max-h-[200px] max-w-full rounded-lg object-contain"
               />
             </button>
           )}
 
-          {/* Image information */}
           <div className="w-full space-y-2">
             <p className="break-words text-sm font-medium text-gray-700 dark:text-gray-200">
               {file.name}
@@ -296,7 +250,6 @@ export default function ImagePreview({ file, onSaved }: Props) {
               </p>
             )}
 
-            {/* Processing status */}
             {saving && (
               <p className="text-xs text-blue-600 dark:text-blue-400">
                 Protecting original photo in local storage...
@@ -318,14 +271,9 @@ export default function ImagePreview({ file, onSaved }: Props) {
         </div>
       )}
 
-      {/* Larger image preview */}
       {showLargeImage && (
         <div
-          className="
-            fixed inset-0 z-50
-            flex items-center justify-center
-            bg-black/80 p-4
-          "
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           onClick={() => setShowLargeImage(false)}
           role="dialog"
           aria-modal="true"
@@ -334,11 +282,7 @@ export default function ImagePreview({ file, onSaved }: Props) {
           <button
             type="button"
             onClick={() => setShowLargeImage(false)}
-            className="
-              absolute right-5 top-5
-              text-3xl text-white
-              hover:text-gray-300
-            "
+            className="absolute right-5 top-5 text-3xl text-white hover:text-gray-300"
             aria-label="Close image"
           >
             &times;
@@ -347,12 +291,7 @@ export default function ImagePreview({ file, onSaved }: Props) {
           <img
             src={optimizedUrl || originalPreviewUrl || ""}
             alt="Larger photo"
-            className="
-              max-h-[90vh]
-              max-w-[90vw]
-              rounded-lg
-              object-contain
-            "
+            className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain"
             onClick={(event) => event.stopPropagation()}
           />
         </div>

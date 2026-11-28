@@ -89,8 +89,7 @@ function App() {
     setMessage("");
   };
 
-  // Called after original is saved and processing finishes
-  const handleImageSaved = async () => {
+  const handleImageSaved = useCallback(async () => {
     // Refresh gallery to show the saved image
     await refreshGallery();
 
@@ -109,7 +108,7 @@ function App() {
     await refreshGallery();
 
     setMessage("uploadAttempted");
-  };
+  }, [refreshGallery, syncImages]);
 
   return (
     <div

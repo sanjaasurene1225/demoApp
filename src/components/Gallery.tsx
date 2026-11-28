@@ -11,6 +11,7 @@ function formatSize(size: number) {
 
 function getStatus(image: StoredImage) {
   if (image.uploadStatus === "uploaded") return "uploaded";
+  if (image.processingStatus === "processing") return "processing";
   if (image.lastUploadError) return "failed";
   return "pending";
 }
@@ -100,7 +101,7 @@ export default function Gallery({ images }: Props) {
 
   return (
     <section className="w-full rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">1. Gallery</h2>
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">List</h2>
 
       <div className="mb-4 mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-gray-500 dark:text-gray-400">
