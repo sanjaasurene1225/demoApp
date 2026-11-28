@@ -4,10 +4,19 @@ interface Env {
   };
 }
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
 function json(data: unknown, status = 200) {
   return Response.json(data, {
     status,
-    headers: { "Cache-Control": "no-store" },
+    headers: {
+      "Cache-Control": "no-store",
+      ...corsHeaders,
+    },
   });
 }
 
@@ -15,22 +24,31 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // Serve the React app for all non-API requests.
+    // Serve React application for non-API requests.
     if (url.pathname !== "/api/upload") {
       return env.ASSETS.fetch(request);
+    }
+
+    // Handle CORS preflight requests.
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders,
+      });
     }
 
     if (request.method !== "POST") {
       return json({ error: "Method not allowed" }, 405);
     }
 
-    // Test a failed upload using /api/upload?mode=fail
+    // Simulate upload failure.
     if (url.searchParams.get("mode") === "fail") {
       return json({ error: "Simulated upload failure" }, 503);
     }
 
     try {
       const formData = await request.formData();
+
       const image = formData.get("image");
       const metadata = formData.get("metadata");
 
@@ -49,7 +67,13 @@ export default {
       });
     } catch (error) {
       console.error("Upload error:", error);
-      return json({ error: "Unable to process upload" }, 500);
+
+      return json(
+        {
+          error: "Unable to process upload",
+        },
+        500,
+      );
     }
   },
 };
