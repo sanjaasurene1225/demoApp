@@ -1,5 +1,5 @@
 import Dexie from "dexie";
-import { imageDB, type StoredImage } from "@/db/imageDatabase";
+import { imageDB } from "@/db/imageDatabase";
 
 const MOCK_ENDPOINT = "/api/upload";
 

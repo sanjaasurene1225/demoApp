@@ -111,11 +111,6 @@ function App() {
     setMessage("uploadAttempted");
   };
 
-  // Clear preview after processing is finished
-  const handleProcessingComplete = () => {
-    setImage(null);
-  };
-
   return (
     <div
       className="
