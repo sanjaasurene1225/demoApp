@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 
+// What the app works with (Blobs), used by Gallery, ImagePreview, etc.
 export interface StoredImage {
   id?: number;
   name: string;
@@ -29,8 +30,31 @@ export interface StoredImage {
   processingStatus?: "processing" | "completed" | "failed";
 }
 
+// iOS Safari often fails with "Error preparing Blob/File data to be stored in object store"
+// when a File/Blob is written to IndexedDB. Raw bytes (ArrayBuffer) are stored instead.
+export interface StoredBytes {
+  data: ArrayBuffer;
+  type: string;
+}
+
+// What is actually written to IndexedDB.
+// A plain Blob is still accepted when reading, so older saved records keep working.
+export type StoredImageRecord = Omit<StoredImage, "original" | "optimized" | "thumbnail"> & {
+  original: StoredBytes | Blob;
+  optimized?: StoredBytes | Blob;
+  thumbnail?: StoredBytes | Blob;
+};
+
+export const toStoredBytes = async (blob: Blob): Promise<StoredBytes> => ({
+  data: await blob.arrayBuffer(),
+  type: blob.type,
+});
+
+export const fromStoredBytes = (value: StoredBytes | Blob): Blob =>
+  value instanceof Blob ? value : new Blob([value.data], { type: value.type });
+
 class ImageDatabase extends Dexie {
-  images!: Table<StoredImage, number>;
+  images!: Table<StoredImageRecord, number>;
 
   constructor() {
     super("ImageApplication");

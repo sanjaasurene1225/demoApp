@@ -1,8 +1,13 @@
 import Dexie from "dexie";
-import { imageDB } from "@/db/imageDatabase";
+import {
+  imageDB,
+  fromStoredBytes,
+  toStoredBytes,
+  type StoredImage,
+  type StoredImageRecord,
+} from "@/db/imageDatabase";
 
 // Relative URL works on a phone and when deployed (Worker serves both app and API).
-// "localhost" would point at the phone itself, and http:// from an https page is blocked.
 // Override with VITE_UPLOAD_URL if the API lives elsewhere.
 const UPLOAD_URL: string = import.meta.env.VITE_UPLOAD_URL ?? "/api/upload";
 const UPLOAD_TIMEOUT_MS = 10_000;
@@ -17,19 +22,32 @@ export const setUploadMode = (mode: UploadMode) => {
 
 export const getUploadMode = () => uploadMode;
 
-async function generateImageHash(image: Blob): Promise<string> {
-  const buffer = await image.arrayBuffer();
-  const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+async function hashBuffer(buffer: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
 
-  return Array.from(new Uint8Array(hashBuffer))
+  return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
+}
+
+// DB record (bytes) -> app object (Blobs). Missing optimized/thumbnail fall back to the original.
+function toImage(record: StoredImageRecord): StoredImage {
+  const original = fromStoredBytes(record.original);
+
+  return {
+    ...record,
+    original,
+    optimized: record.optimized ? fromStoredBytes(record.optimized) : original,
+    thumbnail: record.thumbnail ? fromStoredBytes(record.thumbnail) : original,
+  };
 }
 
 export const imageStorage = {
   // 1. Save original image immediately
   async saveOriginal(file: File) {
-    const contentHash = await generateImageHash(file);
+    // Copy the bytes into memory first. This also avoids iOS Safari's temp-file-backed File objects.
+    const buffer = await file.arrayBuffer();
+    const contentHash = await hashBuffer(buffer);
 
     const existing = await imageDB.images.where("contentHash").equals(contentHash).first();
 
@@ -44,12 +62,8 @@ export const imageStorage = {
       const id = await imageDB.images.add({
         name: file.name,
 
-        // Preserve original as the safety copy
-        original: file,
-
-        // Initially use original until processing completes
-        optimized: file,
-        thumbnail: file,
+        // Original is the safety copy. optimized/thumbnail are added after processing.
+        original: { data: buffer, type: file.type },
 
         originalWidth: 0,
         originalHeight: 0,
@@ -105,9 +119,12 @@ export const imageStorage = {
       throw new Error("Original image not found in IndexedDB.");
     }
 
+    const optimized = await toStoredBytes(data.optimized);
+    const thumbnail = await toStoredBytes(data.thumbnail);
+
     return await imageDB.images.update(id, {
-      optimized: data.optimized,
-      thumbnail: data.thumbnail,
+      optimized,
+      thumbnail,
 
       originalWidth: data.originalWidth,
       originalHeight: data.originalHeight,
@@ -132,11 +149,12 @@ export const imageStorage = {
     }
 
     return await imageDB.images.update(id, {
-      optimized: image.original,
-      thumbnail: image.original,
+      // No optimized/thumbnail: readers fall back to the original.
+      optimized: undefined,
+      thumbnail: undefined,
 
-      optimizedSize: image.original.size,
-      thumbnailSize: image.original.size,
+      optimizedSize: image.originalSize,
+      thumbnailSize: image.originalSize,
 
       compressionFailed: true,
       processingStatus: "failed",
@@ -155,12 +173,16 @@ export const imageStorage = {
     }
   },
 
-  async getAll() {
-    return await imageDB.images.orderBy("createdAt").reverse().toArray();
+  async getAll(): Promise<StoredImage[]> {
+    const records = await imageDB.images.orderBy("createdAt").reverse().toArray();
+
+    return records.map(toImage);
   },
 
-  async getById(id: number) {
-    return await imageDB.images.get(id);
+  async getById(id: number): Promise<StoredImage | undefined> {
+    const record = await imageDB.images.get(id);
+
+    return record ? toImage(record) : undefined;
   },
 
   // 4. Get images ready for upload
@@ -178,20 +200,22 @@ export const imageStorage = {
 
   // 5. Upload image
   async upload(id: number) {
-    const image = await imageDB.images.get(id);
+    const record = await imageDB.images.get(id);
 
-    if (!image) {
+    if (!record) {
       throw new Error("Image not found.");
     }
 
-    if (image.uploadStatus === "uploaded") {
+    if (record.uploadStatus === "uploaded") {
       return;
     }
 
     // Never upload an image still being processed
-    if (image.processingStatus === "processing") {
+    if (record.processingStatus === "processing") {
       return;
     }
+
+    const image = toImage(record);
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
@@ -255,7 +279,7 @@ export const imageStorage = {
 
       await imageDB.images.update(id, {
         uploadStatus: "pending",
-        uploadAttempts: (image.uploadAttempts ?? 0) + 1,
+        uploadAttempts: (record.uploadAttempts ?? 0) + 1,
         lastUploadError: message,
       });
 
