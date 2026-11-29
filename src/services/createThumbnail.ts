@@ -1,22 +1,22 @@
-const loadImage = (file: Blob): Promise<HTMLImageElement> => {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
+// const loadImage = (file: Blob): Promise<HTMLImageElement> => {
+//   return new Promise((resolve, reject) => {
+//     const url = URL.createObjectURL(file);
+//     const image = new Image();
 
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(image);
-    };
+//     image.onload = () => {
+//       URL.revokeObjectURL(url);
+//       resolve(image);
+//     };
 
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Unable to load thumbnail source."));
-    };
+//     image.onerror = () => {
+//       URL.revokeObjectURL(url);
+//       reject(new Error("Unable to load thumbnail source."));
+//     };
 
-    image.src = url;
-  });
-};
-
+//     image.src = url;
+//   });
+// };
+import { loadImage } from "./imageLoader";
 export const createThumbnail = async (
   file: File,
   maxSize = 400,
