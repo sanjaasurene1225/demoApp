@@ -19,33 +19,6 @@ const MIN_QUALITY = 0.4;
 const MAX_SCALE_STEPS = 5;
 const SCALE_STEP = 0.85;
 
-// Modern browsers (Chrome 81+, Safari 13.4+) apply EXIF orientation when an <img> is decoded,
-// so naturalWidth/naturalHeight and drawImage() are already "upright". The canvas output
-// has the rotation baked into the pixels (EXIF is dropped), so the result displays correctly everywhere.
-// const loadImage = (source: Blob): Promise<HTMLImageElement> => {
-//   return new Promise((resolve, reject) => {
-//     const url = URL.createObjectURL(source);
-//     const image = new Image();
-
-//     image.onload = async () => {
-//       try {
-//         await image.decode();
-//       } catch {
-//         // decode() is only an optimisation; onload already fired.
-//       }
-//       URL.revokeObjectURL(url);
-//       resolve(image);
-//     };
-
-//     image.onerror = () => {
-//       URL.revokeObjectURL(url);
-//       reject(new Error("Unable to load image."));
-//     };
-
-//     image.src = url;
-//   });
-// };
-
 // Convert canvas to Blob and verify the browser really produced the requested format
 // (iOS Safari silently returns PNG when it cannot encode WebP).
 const canvasToBlob = (
