@@ -20,6 +20,8 @@ function json(data: unknown, status = 200) {
   });
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -41,11 +43,20 @@ export default {
       return json({ error: "Method not allowed" }, 405);
     }
 
-    // Simulate upload failure.
-    if (url.searchParams.get("mode") === "fail") {
+    const mode = url.searchParams.get("mode");
+
+    // (b) Simulated failure: the client keeps the photo queued and retries later.
+    if (mode === "fail") {
       return json({ error: "Simulated upload failure" }, 503);
     }
 
+    // (b) Simulated timeout: responds slower than the client's 10 s limit.
+    if (mode === "timeout") {
+      await sleep(30_000);
+      return json({ error: "Simulated timeout" }, 504);
+    }
+
+    // (a) Successful upload.
     try {
       const formData = await request.formData();
 
@@ -68,12 +79,7 @@ export default {
     } catch (error) {
       console.error("Upload error:", error);
 
-      return json(
-        {
-          error: "Unable to process upload",
-        },
-        500,
-      );
+      return json({ error: "Unable to process upload" }, 500);
     }
   },
 };

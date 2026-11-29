@@ -1,7 +1,21 @@
 import Dexie from "dexie";
 import { imageDB } from "@/db/imageDatabase";
 
-const MOCK_ENDPOINT = "/api/upload";
+// Relative URL works on a phone and when deployed (Worker serves both app and API).
+// "localhost" would point at the phone itself, and http:// from an https page is blocked.
+// Override with VITE_UPLOAD_URL if the API lives elsewhere.
+const UPLOAD_URL: string = import.meta.env.VITE_UPLOAD_URL ?? "/api/upload";
+const UPLOAD_TIMEOUT_MS = 10_000;
+
+// Test switch for the reviewers: success, simulated failure, simulated timeout.
+export type UploadMode = "success" | "fail" | "timeout";
+let uploadMode: UploadMode = "success";
+
+export const setUploadMode = (mode: UploadMode) => {
+  uploadMode = mode;
+};
+
+export const getUploadMode = () => uploadMode;
 
 async function generateImageHash(image: Blob): Promise<string> {
   const buffer = await image.arrayBuffer();
@@ -129,6 +143,18 @@ export const imageStorage = {
     });
   },
 
+  // 3b. Crash recovery: if the tab was closed/killed mid-processing, the record would stay
+  // "processing" forever and never upload. Call once at app start (nothing is processing yet).
+  async recoverInterrupted() {
+    const stuck = await imageDB.images.where("processingStatus").equals("processing").toArray();
+
+    for (const image of stuck) {
+      if (image.id !== undefined) {
+        await this.markCompressionFailed(image.id);
+      }
+    }
+  },
+
   async getAll() {
     return await imageDB.images.orderBy("createdAt").reverse().toArray();
   },
@@ -144,6 +170,10 @@ export const imageStorage = {
         (image) => image.uploadStatus !== "uploaded" && image.processingStatus !== "processing",
       )
       .toArray();
+  },
+
+  async countPending() {
+    return await imageDB.images.filter((image) => image.uploadStatus !== "uploaded").count();
   },
 
   // 5. Upload image
@@ -163,6 +193,9 @@ export const imageStorage = {
       return;
     }
 
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+
     try {
       const formData = new FormData();
 
@@ -176,20 +209,43 @@ export const imageStorage = {
         JSON.stringify({
           id: image.id,
           name: image.name,
+          contentHash: image.contentHash,
           originalSize: image.originalSize,
           compressionFailed: image.compressionFailed ?? false,
         }),
       );
 
-      const response = await fetch(MOCK_ENDPOINT, {
-        method: "POST",
-        body: formData,
-      });
+      const url = uploadMode === "success" ? UPLOAD_URL : `${UPLOAD_URL}?mode=${uploadMode}`;
 
-      if (!response.ok) {
-        throw new Error(`Upload failed: HTTP ${response.status}`);
+      let response: Response;
+
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (controller.signal.aborted) {
+          throw new Error(`Upload timed out after ${UPLOAD_TIMEOUT_MS / 1000}s`);
+        }
+
+        throw error;
       }
 
+      const responseText = await response.text();
+
+      if (!response.ok) {
+        throw new Error(`Upload failed: HTTP ${response.status} - ${responseText}`);
+      }
+
+      const result = JSON.parse(responseText);
+
+      if (result.success !== true) {
+        throw new Error("Server did not confirm successful upload.");
+      }
+
+      // Only now is the photo marked uploaded. Any failure above leaves it in the queue.
       await imageDB.images.update(id, {
         uploadStatus: "uploaded",
         lastUploadError: undefined,
@@ -204,6 +260,8 @@ export const imageStorage = {
       });
 
       throw error;
+    } finally {
+      window.clearTimeout(timer);
     }
   },
 

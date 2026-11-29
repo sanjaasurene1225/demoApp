@@ -10,4 +10,10 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
+  server: {
+    host: true, // lets your phone reach the dev server
+    proxy: {
+      "/api": "http://localhost:8787",
+    },
+  },
 });

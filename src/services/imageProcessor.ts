@@ -7,12 +7,32 @@ interface ResizeImageOptions {
   maxFileSizeKB?: number;
 }
 
-const loadImage = (file: File): Promise<HTMLImageElement> => {
+export interface ResizeResult {
+  file: File;
+  width: number;
+  height: number;
+  originalWidth: number;
+  originalHeight: number;
+}
+
+const MIN_QUALITY = 0.4;
+const MAX_SCALE_STEPS = 5;
+const SCALE_STEP = 0.85;
+
+// Modern browsers (Chrome 81+, Safari 13.4+) apply EXIF orientation when an <img> is decoded,
+// so naturalWidth/naturalHeight and drawImage() are already "upright". The canvas output
+// has the rotation baked into the pixels (EXIF is dropped), so the result displays correctly everywhere.
+const loadImage = (source: Blob): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(source);
     const image = new Image();
 
-    image.onload = () => {
+    image.onload = async () => {
+      try {
+        await image.decode();
+      } catch {
+        // decode() is only an optimisation; onload already fired.
+      }
       URL.revokeObjectURL(url);
       resolve(image);
     };
@@ -26,7 +46,8 @@ const loadImage = (file: File): Promise<HTMLImageElement> => {
   });
 };
 
-// Convert canvas to Blob and verify the actual format.
+// Convert canvas to Blob and verify the browser really produced the requested format
+// (iOS Safari silently returns PNG when it cannot encode WebP).
 const canvasToBlob = (
   canvas: HTMLCanvasElement,
   format: ImageFormat,
@@ -53,69 +74,86 @@ const canvasToBlob = (
   });
 };
 
-export const resizeImage = async (file: File, options: ResizeImageOptions = {}): Promise<File> => {
+export const resizeImage = async (
+  file: Blob & { name?: string },
+  options: ResizeImageOptions = {},
+): Promise<ResizeResult> => {
   const { maxSize = 1600, quality = 0.75, format = "image/webp", maxFileSizeKB = 500 } = options;
 
   const image = await loadImage(file);
 
+  const originalWidth = image.naturalWidth;
+  const originalHeight = image.naturalHeight;
+
+  if (!originalWidth || !originalHeight) {
+    throw new Error("Invalid image dimensions.");
+  }
+
+  const maxBytes = maxFileSizeKB * 1024;
+  const baseName = (file.name ?? "image").replace(/\.[^.]+$/, "");
+
+  // Try the preferred format first, then JPEG.
+  const formats: ImageFormat[] =
+    format === "image/webp" ? ["image/webp", "image/jpeg"] : ["image/jpeg"];
+  const unsupported = new Set<ImageFormat>();
+
   let canvas: HTMLCanvasElement | null = document.createElement("canvas");
 
   try {
-    let width = image.naturalWidth;
-    let height = image.naturalHeight;
-
-    if (!width || !height) {
-      throw new Error("Invalid image dimensions.");
-    }
-
-    const scale = Math.min(1, maxSize / Math.max(width, height));
-
-    width = Math.round(width * scale);
-    height = Math.round(height * scale);
-
-    canvas.width = width;
-    canvas.height = height;
-
     const context = canvas.getContext("2d");
 
     if (!context) {
       throw new Error("Canvas context unavailable.");
     }
 
-    context.drawImage(image, 0, 0, width, height);
+    // Long side never exceeds maxSize.
+    let scale = Math.min(1, maxSize / Math.max(originalWidth, originalHeight));
 
-    const maxBytes = maxFileSizeKB * 1024;
+    // If even the lowest quality is too big, shrink a little and try again.
+    for (let step = 0; step < MAX_SCALE_STEPS; step++) {
+      const width = Math.max(1, Math.round(originalWidth * scale));
+      const height = Math.max(1, Math.round(originalHeight * scale));
 
-    // Try preferred format first, then JPEG.
-    const formats: ImageFormat[] =
-      format === "image/webp" ? ["image/webp", "image/jpeg"] : ["image/jpeg"];
+      canvas.width = width;
+      canvas.height = height;
 
-    for (const currentFormat of formats) {
-      let currentQuality = quality;
+      // White background so transparent images do not become black in JPEG.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
 
-      for (let attempt = 0; attempt < 12; attempt++) {
-        let blob: Blob;
+      for (const currentFormat of formats) {
+        if (unsupported.has(currentFormat)) continue;
 
-        try {
-          blob = await canvasToBlob(canvas, currentFormat, currentQuality);
-        } catch (error) {
-          console.warn(`${currentFormat} is unavailable. Trying fallback.`, error);
-          break;
+        for (let q = quality; q >= MIN_QUALITY - 1e-9; q = Math.round((q - 0.05) * 100) / 100) {
+          let blob: Blob;
+
+          try {
+            blob = await canvasToBlob(canvas, currentFormat, q);
+          } catch (error) {
+            console.warn(`${currentFormat} is unavailable. Trying fallback.`, error);
+            unsupported.add(currentFormat);
+            break;
+          }
+
+          if (blob.size <= maxBytes) {
+            const extension = currentFormat === "image/webp" ? "webp" : "jpg";
+
+            return {
+              file: new File([blob], `${baseName}.${extension}`, {
+                type: currentFormat,
+                lastModified: Date.now(),
+              }),
+              width,
+              height,
+              originalWidth,
+              originalHeight,
+            };
+          }
         }
-
-        if (blob.size <= maxBytes) {
-          const extension = currentFormat === "image/webp" ? "webp" : "jpg";
-
-          const filename = file.name.replace(/\.[^.]+$/, "");
-
-          return new File([blob], `${filename}.${extension}`, {
-            type: currentFormat,
-            lastModified: Date.now(),
-          });
-        }
-
-        currentQuality = Math.max(0.1, currentQuality - 0.05);
       }
+
+      scale *= SCALE_STEP;
     }
 
     throw new Error(`Unable to compress image below ${maxFileSizeKB} KB.`);
