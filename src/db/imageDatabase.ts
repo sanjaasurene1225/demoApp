@@ -1,6 +1,5 @@
 import Dexie, { type Table } from "dexie";
 
-// What the app works with (Blobs), used by Gallery, ImagePreview, etc.
 export interface StoredImage {
   id?: number;
   name: string;

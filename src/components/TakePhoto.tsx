@@ -1,57 +1,39 @@
 import { Camera } from "lucide-react";
-import React from "react";
+import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 interface Props {
   onImageSelect: (file: File) => void;
 }
 
+// Chrome on iOS ignores/handles the capture attribute differently, so it is left out there.
+const isChromeOnIOS = (() => {
+  const ua = navigator.userAgent;
+
+  const isIOS =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  return isIOS && /CriOS/i.test(ua);
+})();
+
 export default function TakePhoto({ onImageSelect }: Props) {
   const { t } = useTranslation();
 
-  // Detect Chrome running on iOS
-  const isChromeOnIOS = (() => {
-    const ua = navigator.userAgent;
-
-    const isIOS =
-      /iPhone|iPad|iPod/i.test(ua) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
-    const isChrome = /CriOS/i.test(ua);
-
-    return isIOS && isChrome;
-  })();
-
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
 
     if (file) {
-      const maxSize = 5 * 1024 * 1024;
-
-      if (file.size > maxSize) {
-        alert(t("image.errors.fileTooLarge"));
-        event.target.value = "";
-        return;
-      }
-
-      const allowedTypes = ["image/jpeg", "image/png"];
-
-      if (!allowedTypes.includes(file.type)) {
+      if (file.type && !file.type.startsWith("image/")) {
         alert(t("image.errors.invalidFormat"));
-        event.target.value = "";
-        return;
-      }
-
-      try {
+      } else {
         onImageSelect(file);
-      } catch (error) {
-        console.error("Error selecting photo:", error);
-        alert(t("image.errors.selectFailed"));
       }
     }
 
     // Allow selecting the same image again
-    event.target.value = "";
+    input.value = "";
   };
 
   return (
@@ -85,21 +67,20 @@ export default function TakePhoto({ onImageSelect }: Props) {
           {t("image.takePhoto")}
         </span>
 
-        <span className="text-xs text-center text-gray-500 dark:text-gray-400">
+        <span className="text-center text-xs text-gray-500 dark:text-gray-400">
           {t("image.useCamera")}
         </span>
-      </label>
 
-      <input
-        type="file"
-        id="take-photo"
-        name="photo"
-        accept="image/jpeg,image/png"
-        capture={isChromeOnIOS ? undefined : "environment"}
-        className="sr-only"
-        onChange={handleChange}
-        aria-label={t("image.takePhoto")}
-      />
+        <input
+          type="file"
+          id="take-photo"
+          name="photo"
+          accept="image/*"
+          capture={isChromeOnIOS ? undefined : "environment"}
+          className="sr-only"
+          onChange={handleChange}
+        />
+      </label>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Upload } from "lucide-react";
-import React from "react";
+import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 interface PhotoUploadProps {
@@ -9,36 +9,20 @@ interface PhotoUploadProps {
 export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
   const { t } = useTranslation();
 
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
 
     if (file) {
-      const maxSize = 5 * 1024 * 1024; // 5MB
-
-      if (file.size > maxSize) {
-        alert(t("image.errors.fileTooLarge"));
-        event.target.value = "";
-        return;
-      }
-
-      const allowedTypes = ["image/jpeg", "image/png"];
-
-      if (!allowedTypes.includes(file.type)) {
+      if (file.type && !file.type.startsWith("image/")) {
         alert(t("image.errors.invalidFormat"));
-        event.target.value = "";
-        return;
-      }
-
-      try {
+      } else {
         onImageSelect(file);
-      } catch (error) {
-        console.error("Error selecting image:", error);
-        alert(t("image.errors.selectFailed"));
       }
     }
 
     // Allow selecting the same image again
-    event.target.value = "";
+    input.value = "";
   };
 
   return (
@@ -67,49 +51,27 @@ export default function PhotoUpload({ onImageSelect }: PhotoUploadProps) {
           dark:focus-within:ring-offset-gray-900
         "
       >
-        {/* Upload Icon */}
-        <span
-          className="
-          flex items-center justify-center
-          text-gray-700
-          dark:text-gray-200
-        "
-        >
+        <span className="flex items-center justify-center text-gray-700 dark:text-gray-200">
           <Upload size={28} strokeWidth={1.8} />
         </span>
 
-        {/* Title */}
-        <span
-          className="
-          text-sm font-medium
-          text-gray-800
-          dark:text-gray-100
-        "
-        >
+        <span className="text-sm font-medium text-gray-800 dark:text-gray-100">
           {t("image.choosePhoto")}
         </span>
 
-        {/* Description */}
-        <span
-          className="
-          text-xs text-center
-          text-gray-500
-          dark:text-gray-400
-        "
-        >
+        <span className="text-center text-xs text-gray-500 dark:text-gray-400">
           {t("image.selectDevice")}
         </span>
-      </label>
 
-      <input
-        type="file"
-        id="file"
-        name="file"
-        accept="image/jpeg,image/png"
-        className="sr-only"
-        onChange={handleChange}
-        aria-label={t("image.choosePhoto")}
-      />
+        <input
+          type="file"
+          id="file"
+          name="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={handleChange}
+        />
+      </label>
     </div>
   );
 }
